@@ -1,4 +1,5 @@
-import { ARENA, CARS, OUT_SECONDS, advanceClock, matchOutcome, onPlatform, wrapAngle } from './rules.js';
+import { ARENA, CARS, PAINTS, DECALS, PHASES, WORLD, RAMP, OUT_SECONDS, buildCar, normalizeChoices, advanceClock, matchOutcome, onPlatform, wrapAngle } from './rules.js';
+import { drawCar } from './car-art.js';
 
 const { Body } = Phaser.Physics.Matter.Matter;
 const GROUND = 1, DECK = 2, WALL = 8;
@@ -34,15 +35,17 @@ export class IslandScene extends Phaser.Scene {
   }
   create() {
     this.mode = 'menu'; this.phase = 1; this.angle = 0; this.elapsed = 0;
-    this.cars = []; this.ghosts = []; this.demo = []; this.walls = []; this.touch = {};
+    this.cars = []; this.ghosts = []; this.walls = []; this.touch = {};
     this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.makeTextures(); this.drawWorld();
     this.deckShadow = this.add.image(ARENA.x + 9, ARENA.y + 15, 'platform').setTint(0x071c26).setAlpha(.7).setDepth(1);
     this.deck = this.add.image(ARENA.x, ARENA.y, 'platform').setDepth(2);
     this.centerMark = this.add.text(ARENA.x, ARENA.y, '+', { fontFamily: 'monospace', fontSize: '54px', color: '#8daf7a' }).setOrigin(.5).setAlpha(.28).setDepth(3);
     this.makeGroundWalls();
-    this.matter.world.setBounds(142, 48, 676, 633, 40);
+    const g = WORLD.ground;
+    this.matter.world.setBounds(g.x, g.y, g.width, g.height, 40);
     this.matter.world.pause();
+    this.scale.on('resize',this.fitCamera,this);this.fitCamera();
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,P,ESC,R');
     this.input.keyboard.on('keydown-P', () => this.togglePause());
     this.input.keyboard.on('keydown-ESC', () => this.togglePause());
@@ -59,12 +62,6 @@ export class IslandScene extends Phaser.Scene {
         }
       }
     });
-    this.demo = [
-      this.add.image(405, 270, 'car-light').setRotation(.55).setDepth(5),
-      this.add.image(550, 330, 'car-medium').setRotation(-.9).setDepth(5),
-      this.add.image(503, 207, 'car-heavy').setRotation(2.8).setDepth(5),
-      this.add.image(340, 367, 'ghost').setAlpha(.5).setRotation(.8).setDepth(5),
-    ];
     this.game.events.emit('island-ready', this);
   }
   makeTextures() {
@@ -73,18 +70,6 @@ export class IslandScene extends Phaser.Scene {
       const t = this.textures.createCanvas(key, width, height), c = t.context;
       c.imageSmoothingEnabled = false; draw(c); t.refresh();
     };
-    for (const car of CARS) texture(`car-${car.id}`, 32, 48, c => {
-      c.fillStyle = '#101a24'; c.fillRect(0, 7, 7, 11); c.fillRect(25, 7, 7, 11); c.fillRect(0, 32, 7, 12); c.fillRect(25, 32, 7, 12);
-      c.fillStyle = car.dark; c.fillRect(5, 3, 22, 43); c.fillStyle = car.color; c.fillRect(7, 1, 18, 44); c.fillRect(4, 7, 24, 32);
-      c.fillStyle = '#d8f6dc'; c.fillRect(7, 3, 6, 3); c.fillRect(20, 3, 5, 3);
-      c.fillStyle = '#25434c'; c.fillRect(8, 15, 16, 10); c.fillStyle = '#a6d4cb'; c.fillRect(9, 15, 14, 3);
-      c.fillStyle = '#283a46'; c.fillRect(9, 34, 14, 6);
-      c.fillStyle = '#fff4cb';
-      if (car.pattern === 'raio') { c.fillRect(16, 5, 4, 5); c.fillRect(12, 9, 6, 4); c.fillRect(12, 12, 3, 3); }
-      if (car.pattern === 'listras') { c.fillRect(11, 3, 3, 11); c.fillRect(19, 3, 3, 11); c.fillRect(11, 26, 3, 7); c.fillRect(19, 26, 3, 7); }
-      if (car.pattern === 'xadrez') for (let x = 8; x < 24; x += 4) for (let y = 5; y < 13; y += 4) if ((x + y) % 8 === 5) c.fillRect(x, y, 4, 4);
-      c.fillStyle = '#ff7b72'; c.fillRect(7, 42, 5, 3); c.fillRect(20, 42, 5, 3);
-    });
     texture('ghost', 32, 48, c => {
       c.fillStyle = '#302d53'; c.fillRect(0, 7, 7, 11); c.fillRect(25, 7, 7, 11); c.fillRect(0, 32, 7, 12); c.fillRect(25, 32, 7, 12);
       c.fillStyle = '#a9b7dc'; c.fillRect(5, 5, 22, 37); c.fillRect(9, 1, 14, 44);
@@ -105,31 +90,43 @@ export class IslandScene extends Phaser.Scene {
     });
     texture('pixel', 4, 4, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 4, 4); });
   }
+  ensureCarTexture(car) {
+    if(this.textures.exists(car.texture)) return;
+    const texture=this.textures.createCanvas(car.texture,40,60),ctx=texture.context;
+    ctx.imageSmoothingEnabled=false;ctx.scale(1.25,1.25);drawCar(ctx,car);texture.refresh();
+  }
+  fitCamera() {
+    const {width,height}=this.scale.gameSize;
+    const fit=Math.min(width/WORLD.width,height/WORLD.height);
+    const zoom=width<height?Math.max(fit,.75):fit;
+    const camera=this.cameras.main;
+    camera.setBackgroundColor('#12313c').setBounds(0,0,WORLD.width,WORLD.height).setZoom(zoom);
+    if(this.player?.alive)camera.startFollow(this.player.sprite,true,.12,.12);
+    else camera.centerOn(WORLD.width/2,WORLD.height/2);
+  }
   drawWorld() {
-    const g = this.add.graphics().setDepth(0), rect = (x,y,w,h,c) => g.fillStyle(c).fillRect(x,y,w,h);
-    rect(0,0,960,720,0x12313c);
-    const random = new Phaser.Math.RandomDataGenerator(['ilha-do-caos']);
-    for (let i = 0; i < 340; i++) rect(random.between(0, 238) * 4, random.between(0, 178) * 4, random.pick([8,12,16]), 3, random.pick([0x1a3d47,0x1c414a,0x183842]));
-    rect(154,61,661,621,0x092731); rect(142,48,676,618,0x47645b);
-    rect(151,56,658,601,0xb4ae83); rect(163,68,634,579,0xc7be91);
-    for (let i=0;i<170;i++) rect(random.between(45,195)*4,random.between(19,158)*4,4,4,random.pick([0xb4ad81,0xd6cc9c,0xb9b78d]));
-    // A lower loop leads back to the one fixed ramp.
-    rect(222,83,516,520,0x65726a); rect(238,99,484,487,0x485d59); rect(255,115,450,453,0xb9b58b);
-    rect(411,445,138,202,0x42565a); rect(420,445,120,202,0x657771);
-    for(let y=460;y<637;y+=24) {rect(411,y,7,12,0xdce4b0);rect(542,y,7,12,0xdce4b0);}
-    rect(407,480,146,48,0x192f38);rect(412,476,136,46,0xcab568);rect(420,476,120,38,0x8b8f62);
-    for(let y=478;y<516;y+=9) rect(420,y,120,3,0xbfc27a);
-    for(let x=427;x<537;x+=20) {rect(x,486,6,12,0xe3edb1);rect(x-4,490,14,4,0xe3edb1);}
-    for(let x=420;x<540;x+=12) for(let y=618;y<642;y+=12) rect(x,y,12,12,((x+y)/12)%2===0?0xe3e4bf:0x324c50);
-    // Small top-down palms, vegetation and mooring buoys.
-    for(const [x,y] of [[182,96],[769,94],[181,607],[774,604]]) {
-      rect(x+3,y+5,18,26,0x8c8d63);rect(x+9,y+8,5,28,0x756f4e);
-      rect(x-8,y+3,38,11,0x4d7357);rect(x+4,y-10,13,35,0x4d7357);rect(x-3,y-3,26,24,0x5c8860);rect(x+6,y+3,9,10,0x86a16b);
+    const g=this.add.graphics().setDepth(0),rect=(x,y,w,h,c)=>g.fillStyle(c).fillRect(x,y,w,h);
+    rect(0,0,WORLD.width,WORLD.height,0x12313c);
+    const random=new Phaser.Math.RandomDataGenerator(['ilha-do-caos-v2']);
+    for(let i=0;i<360;i++) rect(random.between(0,318)*4,random.between(0,238)*4,12,3,0x1c414a);
+    rect(28,36,1232,912,0x092731);rect(24,24,1232,912,0x53715b);
+    rect(32,32,1216,896,0xb4ae83);rect(44,44,1192,872,0xc7be91);
+    for(let i=0;i<800;i++) rect(random.between(13,306)*4,random.between(13,225)*4,4,4,random.pick([0xb4ad81,0xd6cc9c,0xb9b78d]));
+    // Generous drivable ground on every side; a wide loop returns to the ramp.
+    rect(282,114,716,736,0x778574);rect(292,124,696,716,0x566c60);rect(352,184,576,596,0xc7be91);
+    for(let y=143;y<815;y+=38){rect(320,y,4,20,0xaabd91);rect(958,y,4,20,0xaabd91);}
+    for(let x=358;x<936;x+=38){rect(x,151,20,4,0xaabd91);rect(x,809,20,4,0xaabd91);}
+    rect(540,550,200,366,0x42565a);rect(552,550,176,366,0x657771);
+    for(let y=555;y<910;y+=24){rect(540,y,8,12,0xdce4b0);rect(732,y,8,12,0xdce4b0);}
+    rect(537,578,206,65,0x192f38);rect(544,574,192,62,0xcab568);rect(552,574,176,54,0x8b8f62);
+    for(let y=578;y<628;y+=10)rect(552,y,176,3,0xbfc27a);
+    for(let x=569;x<722;x+=24){rect(x,592,6,15,0xe3edb1);rect(x-4,595,14,4,0xe3edb1);}
+    for(let x=552;x<728;x+=16)for(let y=876;y<908;y+=16)rect(x,y,16,16,((x+y)/16)%2===0?0xe3e4bf:0x324c50);
+    for(const[x,y]of[[95,98],[1180,95],[100,835],[1180,837],[170,400],[1110,395]]){
+      rect(x+9,y+8,7,30,0x756f4e);rect(x-8,y+3,40,12,0x4d7357);rect(x+4,y-10,14,38,0x4d7357);rect(x-3,y-3,28,26,0x5c8860);rect(x+6,y+3,10,11,0x86a16b);
     }
-    for(const [x,y] of [[116,138],[848,151],[98,540],[851,561]]) {rect(x-5,y+5,22,12,0x0d2933);rect(x,y,12,12,0xe7be77);rect(x+2,y-2,8,4,0xffdda0);}
-    this.add.text(480, 561, '↑  RAMPA  ↑', {fontFamily:'monospace',fontSize:'12px',color:'#dbe6b7'}).setOrigin(.5).setDepth(1);
-    this.add.text(758, 349, 'VOLTE\nPELA\nRAMPA ↓', {fontFamily:'monospace',fontSize:'11px',align:'center',color:'#526758',lineSpacing:5}).setOrigin(.5).setDepth(1);
-    this.add.text(202, 345, '↑\nPISTA\nDE\nRETORNO', {fontFamily:'monospace',fontSize:'10px',align:'center',color:'#526758',lineSpacing:3}).setOrigin(.5).setDepth(1);
+    this.add.text(640,711,'↑  RAMPA  ↑',{fontFamily:'monospace',fontSize:'17px',color:'#dbe6b7'}).setOrigin(.5).setDepth(1);
+    for(const x of [320,960])this.add.text(x,694,'↓ RETORNO',{fontFamily:'monospace',fontSize:'14px',color:'#d0d7ac'}).setOrigin(.5).setDepth(1);
   }
   makeGroundWalls() {
     this.walls = [
@@ -143,40 +140,41 @@ export class IslandScene extends Phaser.Scene {
       Body.setAngle(w.body, this.angle);
     }
   }
-  start(selected = 'medium') {
-    this.tweens.killAll(); this.tweens.resumeAll(); this.time.removeAllEvents();
-    for (const r of [...this.cars,...this.ghosts]) this.removeCar(r);
-    for (const s of this.demo) s.destroy(); this.demo=[];
-    this.cars=[]; this.ghosts=[]; this.selected=selected; this.mode='countdown'; this.phase=1; this.angle=0; this.elapsed=0; this.phaseElapsed=0; this.lastBump=-1; this.touch={};
+  start(choices = {}) {
+    this.tweens.killAll();this.tweens.resumeAll();this.time.removeAllEvents();
+    for(const r of [...this.cars,...this.ghosts])this.removeCar(r);
+    this.cars=[];this.ghosts=[];this.selected=normalizeChoices(choices);this.mode='countdown';this.phase=1;this.angle=0;this.elapsed=0;this.phaseElapsed=0;this.lastBump=-1;this.touch={};
     this.deck.setRotation(0);this.deckShadow.setRotation(0);this.updateWalls();this.matter.world.pause();
-    this.player=this.makeCar(480,610,CARS.find(c=>c.id===selected),true,'VOCÊ');
-    const others=CARS.filter(c=>c.id!==selected);
-    this.makeCar(430,643,others[0],false,'BYTE');
-    this.makeCar(530,643,others[1],false,'NOVA');
+    this.player=this.makeCar(640,815,buildCar(this.selected),true,'VOCÊ');
+    this.fitCamera();this.cameras.main.centerOn(this.player.sprite.x,this.player.sprite.y);
+    const spawns=[[575,860],[705,860],[640,902]];
+    ['BYTE','NOVA','PIXEL'].forEach((name,i)=>this.makeCar(...spawns[i],buildCar({weight:CARS[i].id,paint:PAINTS[(i+1)%PAINTS.length].id,decal:DECALS[(i+1)%DECALS.length].id}),false,name));
     this.emit('start');
-    this.emit('banner',{kicker:'UMA RAMPA. UM OBJETIVO.',title:'3',text:'Segure ↑ ou W. Pegue velocidade e salte!'});
+    this.emit('banner',{kicker:'FASE 1 · VOCÊ + 3 CPUs · SEM FANTASMAS',title:'3',text:'Segure ↑ ou W e acelere pela rampa.'});
     let count=3;
     this.time.addEvent({delay:750,repeat:2,callback:()=>{
-      count--; if(count>0) this.emit('banner',{kicker:'PREPARE O SALTO',title:String(count),text:'Segure ↑ ou W. A rampa faz o resto.'});
-      else { this.mode='playing'; this.matter.world.resume(); this.spawnGhosts(); this.emit('banner',null); this.ensureMusic(); }
+      count--;if(count>0)this.emit('banner',{kicker:'PREPARE O SALTO',title:String(count),text:'Segure ↑ ou W. A rampa faz o resto.'});
+      else{this.mode='playing';this.matter.world.resume();this.emit('banner',null);this.ensureMusic();}
     }});
     this.publishState();
   }
   makeCar(x,y,config,player,name,ghost=false) {
-    const sprite=this.matter.add.image(x,y,ghost?'ghost':`car-${config.id}`,null,{shape:{type:'rectangle',width:26,height:40},frictionAir:.035,restitution:.65,friction:0});
+    if(!ghost)this.ensureCarTexture(config);
+    const sprite=this.matter.add.image(x,y,ghost?'ghost':config.texture,null,{shape:{type:'rectangle',width:32,height:48},frictionAir:.035,restitution:.65,friction:0});
     sprite.setMass(ghost?1.8:config.mass).setFixedRotation().setData('car',true).setDepth(5);
-    const shadow=this.add.ellipse(x+4,y+5,30,38,0x0a2027,.3).setDepth(4);
-    const label=this.add.text(x,y-36,ghost?'':name,{fontFamily:'monospace',fontSize:'10px',color:player?'#efffc5':'#e1e6d4',backgroundColor:player?'#243c32':'#23333c',padding:{x:5,y:3}}).setOrigin(.5).setDepth(8);
-    const timer=this.add.text(x,y+33,'',{fontFamily:'monospace',fontSize:'14px',color:'#ffb29b',stroke:'#182329',strokeThickness:4}).setOrigin(.5).setDepth(8);
-    const r={sprite,shadow,label,timer,config,player,name,ghost,alive:true,surface:ghost?'deck':'ground',clock:20,landed:ghost,air:null,aiPath:0,decisionAt:0,target:{x:480,y:270},cooldown:0};
+    const shadow=this.add.ellipse(x+4,y+5,36,45,0x0a2027,.3).setDepth(4);
+    const label=this.add.text(x,y-43,ghost?'':name,{fontFamily:'monospace',fontSize:'10px',color:player?'#efffc5':'#e1e6d4',backgroundColor:player?'#243c32':'#23333c',padding:{x:5,y:3}}).setOrigin(.5).setDepth(8);
+    const timer=this.add.text(x,y+39,'',{fontFamily:'monospace',fontSize:'14px',color:'#ffb29b',stroke:'#182329',strokeThickness:4}).setOrigin(.5).setDepth(8);
+    const r={sprite,shadow,label,timer,config,player,name,ghost,alive:true,surface:ghost?'deck':'ground',clock:OUT_SECONDS,landed:ghost,air:null,aiPath:y>740?2:0,decisionAt:0,target:{x:ARENA.x,y:ARENA.y},cooldown:0};
     if(ghost) {sprite.setAlpha(.52);this.ghosts.push(r);}else this.cars.push(r);
     this.setSurface(r,r.surface);return r;
   }
-  spawnGhosts() {
-    for(let i=0;i<3;i++) {
-      const a=i*Math.PI*2/3;
-      const r=this.makeCar(480+Math.cos(a)*125,278+Math.sin(a)*95,CARS[1],false,`FANTASMA ${i+1}`,true);
-      r.sprite.setRotation(a);r.decisionAt=1.5+i*.7;
+  spawnGhosts(count) {
+    for(const g of this.ghosts)this.removeCar(g);this.ghosts=[];
+    for(let i=0;i<count;i++){
+      const a=i*Math.PI*2/count+Math.PI/4;
+      const r=this.makeCar(ARENA.x+Math.cos(a)*140,ARENA.y+Math.sin(a)*107,{...buildCar(),mass:1.8},false,`FANTASMA ${i+1}`,true);
+      r.sprite.setRotation(a);r.decisionAt=this.elapsed+1+i*.3;
     }
   }
   setSurface(r,surface) {
@@ -211,14 +209,11 @@ export class IslandScene extends Phaser.Scene {
   aiControls(r) {
     const s=r.sprite;
     if(r.surface==='ground') {
-      // Return around the raised deck instead of driving through its side.
-      if(r.aiPath===0) {
-        const side=s.x<480?235:725;
-        r.target={x:side,y:574};
-        if(s.y>553) r.aiPath=1;
-      }
-      if(r.aiPath===1) {r.target={x:480,y:618};if(Math.hypot(s.x-480,s.y-618)<43) r.aiPath=2;}
-      if(r.aiPath===2) r.target={x:480,y:430};
+      const side=s.x<ARENA.x?320:960;
+      if(r.aiPath===0){r.target={x:side,y:s.y};if(s.y>740)r.aiPath=2;else if(Math.abs(s.x-ARENA.x)>285)r.aiPath=1;}
+      if(r.aiPath===1){r.target={x:side,y:800};if(s.y>760)r.aiPath=2;}
+      if(r.aiPath===2){r.target={x:RAMP.x,y:RAMP.approachY};if(Math.hypot(s.x-RAMP.x,s.y-RAMP.approachY)<45)r.aiPath=3;}
+      if(r.aiPath===3)r.target={x:RAMP.x,y:530};
     } else if(this.elapsed>r.decisionAt) {
       r.decisionAt=this.elapsed+Phaser.Math.FloatBetween(.65,1.2);
       const targets=this.cars.filter(c=>c.alive&&c!==r&&c.surface==='deck');
@@ -231,13 +226,13 @@ export class IslandScene extends Phaser.Scene {
       if(!r.ghost && !onPlatform(s.x,s.y,this.angle,45) && Math.random()<.77) r.target={x:ARENA.x,y:ARENA.y};
     }
     const desired=Math.atan2(r.target.x-s.x,-(r.target.y-s.y)),diff=wrapAngle(desired-s.rotation);
-    const turn=clamp(diff*1.9,-1,1),gas=Math.abs(diff)>1.6?.24:Math.abs(diff)>.8?.55:1;
+    const turn=clamp(diff*1.9,-1,1),gas=Math.abs(diff)>1.6 ? .24 : Math.abs(diff)>.8 ? .55 : 1;
     return {gas,turn,brake:false};
   }
   tryJump(r) {
     const s=r.sprite, v=s.body.velocity;
-    if(r.surface==='ground' && s.y<514 && s.y>454 && Math.abs(s.x-480)<57 && v.y< -2.1 && this.elapsed>r.cooldown) {
-      const start={x:s.x,y:s.y},end={x:clamp(s.x+v.x*22,210,750),y:s.y-115-Math.abs(v.y)*10};
+    if(r.surface==='ground' && s.y<RAMP.takeoffY+10 && s.y>RAMP.takeoffY-50 && Math.abs(s.x-RAMP.x)<RAMP.halfWidth && v.y< -2.1 && this.elapsed>r.cooldown) {
+      const start={x:s.x,y:s.y},end={x:clamp(s.x+v.x*22,ARENA.x-270,ARENA.x+270),y:s.y-115-Math.abs(v.y)*10};
       r.air={progress:0,start,end};s.setStatic(true).setCollidesWith([]);this.sfx('jump',.25);
       this.tweens.add({targets:r.air,progress:1,duration:650,ease:'Linear',onComplete:()=>{
         if(!r.alive) return;
@@ -266,19 +261,20 @@ export class IslandScene extends Phaser.Scene {
     this.tweens.add({targets:[r.sprite,r.shadow,r.label],alpha:0,duration:500});
     if(!r.ghost) this.sfx('fall',.3);
   }
-  beginFinal() {
-    this.mode='transition';this.matter.world.pause();
-    for(const g of this.ghosts) this.removeCar(g);this.ghosts=[];
-    this.emit('banner',{kicker:'OS FANTASMAS SAÍRAM. AGORA É ENTRE VOCÊS.',title:'A ilha vai girar.',text:'Fique perto do centro e empurre o último rival.'});
+  beginPhase(next) {
+    this.mode='transition';this.matter.world.pause();this.tweens.pauseAll();this.touch={};
+    const phase=PHASES[next-1];
+    this.emit('banner',{kicker:`FASE ${next} · VOCÊ + ${phase.cpus} CPU${phase.cpus>1?'s':''} + ${phase.ghosts} FANTASMAS`,title:phase.name,text:next===2?'A plataforma começa a girar. Fique perto do centro.':'Mais fantasmas. Mais giro. Derrube o último rival.'});
     this.time.delayedCall(2600,()=>{
-      this.phase=2;this.phaseElapsed=0;this.mode='playing';
-      // Both finalists start the new phase safely, with equal opportunity.
-      this.cars.filter(r=>r.alive).forEach((r,i)=>{
-        if(r.air) this.tweens.killTweensOf(r.air);r.air=null;
-        r.sprite.setScale(1).setStatic(false).setMass(r.config.mass).setFixedRotation().setPosition(415+i*130,278).setVelocity(0,0).setRotation(i? -Math.PI/2:Math.PI/2);
-        this.setSurface(r,'deck');r.clock=OUT_SECONDS;r.landed=true;
+      this.phase=next;this.phaseElapsed=0;this.angle=0;this.deck.setRotation(0);this.deckShadow.setRotation(0);this.updateWalls();this.tweens.resumeAll();
+      const survivors=this.cars.filter(r=>r.alive);
+      survivors.forEach((r,i)=>{
+        if(r.air)this.tweens.killTweensOf(r.air);r.air=null;
+        const a=i*Math.PI*2/survivors.length;
+        r.sprite.setScale(1).setStatic(false).setMass(r.config.mass).setFixedRotation().setPosition(ARENA.x+Math.cos(a)*85,ARENA.y+Math.sin(a)*65).setVelocity(0,0).setRotation(a-Math.PI/2);
+        this.setSurface(r,'deck');r.clock=OUT_SECONDS;r.landed=true;r.decisionAt=0;
       });
-      this.matter.world.resume();this.emit('banner',null);this.emit('phase',2);
+      this.spawnGhosts(phase.ghosts);this.mode='playing';this.matter.world.resume();this.emit('banner',null);this.emit('phase',next);this.publishState();
     });
   }
   finish(win) {
@@ -298,22 +294,22 @@ export class IslandScene extends Phaser.Scene {
     this.tweens.killAll();this.tweens.resumeAll();this.time.removeAllEvents();this.touch={};this.matter.world.pause();
     for(const r of [...this.cars,...this.ghosts]) this.removeCar(r);this.cars=[];this.ghosts=[];
     this.mode='menu';this.phase=1;this.angle=0;this.deck.setRotation(0);this.deckShadow.setRotation(0);this.sound.get('music')?.stop();
-    this.demo=[this.add.image(415,270,'car-light').setRotation(.4).setDepth(5),this.add.image(550,330,'car-medium').setRotation(-.9).setDepth(5),this.add.image(505,200,'car-heavy').setRotation(2.8).setDepth(5)];
+    this.cameras.main.stopFollow();
     this.emit('menu');this.emit('banner',null);
   }
   publishState() {
-    this.emit('state',{mode:this.mode,phase:this.phase,elapsed:this.elapsed,speed:this.player?.alive?Math.hypot(this.player.sprite.body.velocity.x,this.player.sprite.body.velocity.y)*18:0,
+    this.emit('state',{mode:this.mode,phase:this.phase,ghosts:this.ghosts.length,elapsed:this.elapsed,speed:this.player?.alive?Math.hypot(this.player.sprite.body.velocity.x,this.player.sprite.body.velocity.y)*18:0,
       racers:this.cars.map(r=>({name:r.name,player:r.player,alive:r.alive,color:r.config.color,clock:r.clock,landed:r.landed,safe:r.surface==='deck'&&!r.air,air:!!r.air}))});
   }
   update(time,delta) {
-    if(this.mode==='menu') {if(!this.reducedMotion) this.demo.forEach((s,i)=>{s.y+=Math.sin(time*.001+i*2)*.12;s.rotation+=.001;});return;}
+    if(this.mode==='menu')return;
     if(this.mode!=='playing') return;
     const dt=Math.min(delta/1000,.05);this.elapsed+=dt;this.phaseElapsed+=dt;
-    if(this.phase===2) {
+    if(PHASES[this.phase-1].rotating) {
       // Rotation is applied to the surface AND its passengers, plus outward slip.
-      const omega=.22+Math.min(this.phaseElapsed/90,.18),da=omega*dt;this.angle+=da;
+      const omega=(this.phase===3 ? .29 : .18)+Math.min(this.phaseElapsed/90,.12),da=omega*dt;this.angle+=da;
       this.deck.setRotation(this.angle);this.deckShadow.setRotation(this.angle);this.updateWalls();
-      for(const r of this.cars.filter(r=>r.alive&&r.surface==='deck'&&!r.air)) {
+      for(const r of [...this.cars,...this.ghosts].filter(r=>r.alive&&r.surface==='deck'&&!r.air)) {
         const s=r.sprite,dx=s.x-ARENA.x,dy=s.y-ARENA.y;
         s.setPosition(ARENA.x+dx*Math.cos(da)-dy*Math.sin(da),ARENA.y+dx*Math.sin(da)+dy*Math.cos(da));
         s.setRotation(s.rotation+da);
@@ -321,6 +317,7 @@ export class IslandScene extends Phaser.Scene {
         s.applyForce({x:dx*outward,y:dy*outward});
       }
     }
+    const expired=[];
     for(const r of [...this.cars,...this.ghosts]) {
       if(!r.alive) continue;
       const s=r.sprite;
@@ -336,31 +333,33 @@ export class IslandScene extends Phaser.Scene {
         this.tryJump(r);
         if(r.surface==='deck'&&!onPlatform(s.x,s.y,this.angle,3)) {
           if(r.ghost) {
-            const a=Phaser.Math.FloatBetween(0,Math.PI*2);s.setPosition(480+Math.cos(a)*125,278+Math.sin(a)*90).setVelocity(0,0);r.decisionAt=0;
+            const a=Phaser.Math.FloatBetween(0,Math.PI*2);s.setPosition(ARENA.x+Math.cos(a)*125,ARENA.y+Math.sin(a)*90).setVelocity(0,0);r.decisionAt=0;
           }else this.drop(r);
         }
         r.shadow.setPosition(s.x+4,s.y+5).setScale(1);
       }
-      r.shadow.setRotation(s.rotation);r.label.setPosition(s.x,s.y-36);r.timer.setPosition(s.x,s.y+34);
+      r.shadow.setRotation(s.rotation);r.label.setPosition(s.x,s.y-43);r.timer.setPosition(s.x,s.y+40);
       if(!r.ghost) {
         const safe=r.surface==='deck'&&!r.air;
         r.clock=advanceClock(r.clock,safe,dt);
         r.timer.setText(!safe && r.landed?`${r.clock.toFixed(1)}s`:'');
-        if(r.clock<=0) this.eliminate(r);
+        if(r.clock<=0)expired.push(r);
       }
     }
-    // Resolve all timers together: player loss takes precedence over a tie.
+    // Resolve ties once per phase: player loss first, otherwise one CPU is last.
+    const eliminated=expired.find(r=>r.player)||expired[0];
+    if(eliminated)this.eliminate(eliminated);
     const outcome=matchOutcome(this.cars,this.phase);
     if(outcome==='lose') this.finish(false);
     else if(outcome==='win') this.finish(true);
-    else if(outcome==='phase2') this.beginFinal();
+    else if(outcome?.startsWith('phase'))this.beginPhase(Number(outcome.slice(5)));
     if(time>(this.lastUI||0)+70) {this.lastUI=time;this.publishState();}
   }
 }
 
 export function createGame() {
-  return new Phaser.Game({type:Phaser.AUTO,parent:'game',width:960,height:720,backgroundColor:'#12313c',pixelArt:true,roundPixels:true,
-    scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},
+  return new Phaser.Game({type:Phaser.AUTO,parent:'game',width:WORLD.width,height:WORLD.height,backgroundColor:'#12313c',pixelArt:true,roundPixels:true,
+    scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},
     physics:{default:'matter',matter:{gravity:{x:0,y:0},enableSleeping:false,positionIterations:8,velocityIterations:8}},
     input:{activePointers:4},audio:{disableWebAudio:false},scene:[IslandScene],banner:false});
 }

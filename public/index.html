@@ -4,38 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#151a1c">
-  <meta name="description" content="Escolha seu carro, acelere pela rampa e seja o último na plataforma. Um jogo de arena em pixel art para jogar no navegador.">
-  <title>Ilha do Caos — um pequeno grande caos sobre rodas</title>
+  <meta name="description" content="Monte seu carro e domine a ilha. Três fases, uma rampa e 15 segundos para voltar à plataforma.">
+  <title>Ilha do Caos</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div class="site-wrap">
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="Ilha do Caos, início"><span class="brand-icon" aria-hidden="true">▦</span> ILHA DO CAOS <span class="edition">ARCADE CLUB</span></a>
-      <nav aria-label="Opções do jogo"><button class="quiet" id="help-open">Como jogar <span>↗</span></button><button class="icon-button" id="sound" aria-label="Ativar som" aria-pressed="false">♪<span class="sound-label"> OFF</span></button></nav>
-    </header>
-    <main>
-      <section class="intro" aria-labelledby="title"><div><p class="eyebrow"><span class="live-dot"></span> SINGLE PLAYER · PIXEL ART · MUITO EMPURRÃO</p><h1 id="title">A ilha é pequena.<br>O <span>caos</span> é seu.</h1><p class="subtitle">Uma rampa. Três pilotos. Só um fica na plataforma.</p></div><div class="intro-sticker" aria-hidden="true"><span>ÚLTIMO<br>CARRO<br>EM PÉ.</span><small>★ ★ ★</small></div></section>
-      <section class="game-layout" aria-label="Jogo Ilha do Caos">
-        <aside class="garage">
-          <div class="section-label"><span id="panel-label">01 / SUA GARAGEM</span><span class="small-square"></span></div>
-          <div id="selection"><h2>Escolha seu peso.</h2><p class="muted">A pintura muda. A física também.</p><div id="car-options" class="car-options" role="group" aria-label="Peso do carro"></div><div class="car-details"><p id="car-description"></p><div id="stats"></div></div><button id="start" class="primary">BORA PRA ILHA <span>↗</span></button><p class="garage-note">Sem instalar. Sem cadastro no jogo.<br>Só você contra o computador.</p></div>
-          <div id="race-panel" hidden><h2 id="race-heading">Segura essa ilha.</h2><p class="muted" id="phase-description">Fase 1 · Plataforma parada</p><div id="racers" class="racers"></div><div class="ghost-note"><span>♧</span><div><b>TRIO FANTASMA</b><p>Não disputa o pódio.<br>Só quer te derrubar.</p></div></div><button id="garage-back" class="secondary">↶ VOLTAR À GARAGEM</button></div>
-          <div class="controls-summary"><span>CONTROLES</span><div><kbd>↑</kbd> acelera <kbd>↓</kbd> freia / ré</div><div><kbd>←</kbd><kbd>→</kbd> direção <kbd>ESPAÇO</kbd> freio</div><small>WASD também vale · P para pausar</small></div>
-        </aside>
-        <div class="arena-shell" id="arena-shell">
-          <div class="arena-toolbar"><span><i></i> <span id="arena-status">ILHA 01 / AQUECIMENTO</span></span><div><button id="pause" class="small-control" aria-label="Pausar jogo" disabled>Ⅱ</button><button id="fullscreen" class="small-control" aria-label="Tela cheia">⛶</button></div></div>
-          <div class="canvas-wrap"><div id="game" role="application" aria-label="Arena de carros vista de cima. Use setas ou WASD para dirigir."></div><div id="arena-hud" class="arena-hud" hidden><span id="phase-badge">FASE 01</span><span id="safety" class="safety">PREPARE O SALTO</span><span id="match-time">00:00</span></div><div id="attract-caption"><span class="crosshair">+</span><p>SUA PRÓXIMA<br><strong>DISPUTA DE ESPAÇO.</strong></p><span class="preview-label">PRÉVIA DA ARENA</span></div><div id="banner" class="banner" hidden><small id="banner-kicker"></small><h2 id="banner-title"></h2><p id="banner-text"></p><button id="banner-action" class="primary" hidden>JOGAR DE NOVO ↗</button></div></div>
-          <div class="arena-footer"><span><i class="live-dot"></i> <span id="footer-state">ESCOLHA SEU CARRO PARA COMEÇAR</span></span><span id="speed">0 KM/H</span></div>
-          <div class="touch-controls" aria-label="Controles por toque"><div><button data-control="left" aria-label="Virar à esquerda">◀</button><button data-control="right" aria-label="Virar à direita">▶</button></div><div><button data-control="brake" aria-label="Freio de mão">■</button><button data-control="reverse" aria-label="Frear e dar ré">▼</button><button class="gas" data-control="gas" aria-label="Acelerar">▲</button></div></div>
-        </div>
-      </section>
-      <section class="how-it-works" aria-label="Regras da ilha"><article><span>01</span><div><h3>ACELERE. SALTE.</h3><p>Pegue velocidade e suba a única rampa.</p></div><b aria-hidden="true">↗</b></article><article><span>02</span><div><h3>CAIU? DEZ SEGUNDOS.</h3><p>Volte pela rampa antes do tempo acabar.</p></div><b aria-hidden="true">◴</b></article><article><span>03</span><div><h3>SOBROU DOIS? GIRA.</h3><p>A plataforma roda. O último piloto vence.</p></div><b aria-hidden="true">⟳</b></article></section>
+  <section id="setup-screen" class="screen setup-screen" aria-label="Montar carro">
+    <header class="setup-header"><span class="brand">▦ ILHA DO CAOS</span><div class="steps" aria-label="Etapas de personalização"><span data-step="0" aria-current="step">PESO</span><i></i><span data-step="1">COR</span><i></i><span data-step="2">LATERAIS</span></div><span id="step-counter" class="step-counter">01 / 03</span></header>
+    <main class="setup-main">
+      <p class="eyebrow" id="step-eyebrow">SEU CARRO, DO SEU JEITO.</p>
+      <h1 id="step-title" tabindex="-1">Escolha o peso.</h1>
+      <div id="car-preview" class="car-preview" role="img" aria-label="Prévia do carro"></div>
+      <div id="choices" class="choices" role="group" aria-label="Escolha o peso"></div>
+      <p id="choice-description" class="choice-description" aria-live="polite"></p>
+      <div class="setup-actions"><button id="step-back" class="back-button" hidden>← VOLTAR</button><button id="step-next" class="primary">ESCOLHER COR <span>→</span></button></div>
     </main>
-    <footer class="site-footer"><span>FEITO PARA JOGAR. DE NOVO.</span><span>ILHA DO CAOS <b>©</b> 2026 <span class="version">V.01</span></span></footer>
-  </div>
-  <dialog id="help"><button class="dialog-close" id="help-close" aria-label="Fechar instruções">×</button><p class="eyebrow">MANUAL DE SOBREVIVÊNCIA</p><h2>Fique na ilha.</h2><p>Você enfrenta dois robôs. Na primeira fase, três carros fantasmas atacam os pilotos e tentam tirá-los da plataforma.</p><ol><li>Escolha o peso: leve é ágil; pesado empurra mais.</li><li>Segure ↑ ou W para acelerar reto pela rampa. O salto é automático com velocidade.</li><li>Use ← → ou A D para virar. ↓ / S freia e dá ré; espaço segura o freio de mão.</li><li>Se sair da plataforma, você tem <strong>10 segundos</strong> para voltar pela rampa. A pista de baixo leva até ela. Você recupera os dez segundos ao aterrissar em segurança.</li><li>Na largada você tem 20 segundos para o primeiro salto. Após o primeiro piloto ser eliminado, começa a final na plataforma giratória.</li><li>Seja o último piloto restante. Os fantasmas não disputam a vitória e saem na final.</li></ol><p>Celular e tablet: use os botões abaixo da arena. <kbd>P</kbd> / <kbd>Esc</kbd> pausa o jogo; <kbd>R</kbd> reinicia a partida.</p><button id="help-done" class="primary">ENTENDI. BORA! ↗</button></dialog>
+    <footer class="setup-footer"><span id="step-footer">01 — PESO</span><span>ILHA DO CAOS</span></footer>
+  </section>
+  <section id="play-screen" class="screen play-screen" aria-label="Jogo Ilha do Caos" hidden>
+    <div id="game" role="application" aria-label="Arena vista de cima. Use setas ou WASD para dirigir."></div>
+    <header class="game-hud"><div class="phase-info"><strong id="phase-label">FASE 1</strong><span id="opponents">3 CPUs · 0 fantasmas</span></div><div id="safety" class="safety" aria-live="off">PREPARE O SALTO</div><div class="game-buttons"><button id="sound" aria-label="Ativar som" aria-pressed="false">♪</button><button id="pause" aria-label="Pausar jogo" disabled>Ⅱ</button><button id="fullscreen" aria-label="Tela cheia">⛶</button></div></header>
+    <div class="game-bottom"><span id="game-tip">↑ ACELERA · ← → VIRA · ↓ RÉ · ESPAÇO FREIA</span><span id="speed">0 KM/H</span></div>
+    <div class="touch-controls" aria-label="Controles por toque"><div><button data-control="left" aria-label="Virar à esquerda">◀</button><button data-control="right" aria-label="Virar à direita">▶</button></div><div><button data-control="brake" aria-label="Freio de mão">■</button><button data-control="reverse" aria-label="Frear e dar ré">▼</button><button class="gas" data-control="gas" aria-label="Acelerar">▲</button></div></div>
+    <div id="banner" class="banner" hidden><p id="banner-kicker" class="eyebrow"></p><h2 id="banner-title"></h2><p id="banner-text"></p><div class="banner-actions"><button id="banner-action" class="primary" hidden>JOGAR DE NOVO →</button><button id="resume" class="primary" hidden>CONTINUAR →</button><button id="customize" class="back-button" hidden>← ESCOLHER CARRO</button></div></div>
+  </section>
   <script src="/vendor/phaser.min.js"></script>
   <script type="module" src="/src/main.js"></script>
 </body>

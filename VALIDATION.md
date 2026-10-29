@@ -1,20 +1,22 @@
-# Validação — v0.1.0, 29 de outubro de 2026
+# Validação — v0.2.0, 29 de outubro de 2026
 
-## Checagens automatizadas
+## Automatizada
 
-`npm run check` verifica a sintaxe dos módulos, executa cinco testes das regras e monta a distribuição com a engine local. Os testes cobrem o prazo de dez segundos e sua restauração, área de segurança da plataforma girada, progressão de três pilotos para a final e vitória, derrota em empate e diferenças reais entre as três configurações de carro.
+`npm run check`: sintaxe dos quatro módulos, oito testes e compilação da distribuição.
 
-## Navegador
+Contratos cobertos: prazo de 15 segundos e restauração, superfície girada, formações 3/0 → 2/2 → 1/4 (CPUs/fantasmas), três fases até a vitória, prioridade da derrota em empate, 72 combinações independentes de peso/cor/lateral preservando a física, preferências inválidas e área externa maior que três vezes a original.
 
-Verificação realizada no navegador integrado do Codex, em janela de desktop e viewport de 390 × 844. Isso é uma verificação responsiva de desktop, não um teste em aparelho físico.
+## Navegador integrado
 
-- Aceleração com a física Matter e salto pela rampa: aterrissagem real na plataforma; massas observadas 1,3 / 2,4 / 4, correspondentes aos três pesos.
-- Recuperação controlada: queda iniciou em 10 s; cronômetro diminuiu fora; novo salto foi iniciado com velocidade; aterrissagem restaurou exatamente 10 s e preservou massa 2,4.
-- Final controlada por eliminação de um robô: fase 2, dois pilotos vivos, zero fantasmas; ângulo da plataforma avançou.
-- Pausa congelou o relógio. Reinício a partir da pausa voltou à simulação com massa correta.
-- Cenários controlados de vitória e derrota exibiram as respectivas telas e o botão de reiniciar.
-- Controle de acelerar da interface móvel: pressionar levou o jogador da largada à plataforma; liberar removeu a aceleração. Direção pelo teclado também respondeu.
-- Interface de 390 px sem transbordamento horizontal, com garagem e cinco botões de controle visíveis.
-- Nenhum erro ou aviso de aplicação capturado no console durante a rodada inicial de verificação.
+- Fluxo real pelos três botões de avanço: a primeira tela contém só peso; a segunda, cor; a terceira, estampa lateral. A arena só aparece após Jogar.
+- Escolhas pesadas/azuis/raio chegaram à engine com massa 4 e textura `car-heavy-blue-bolt`. Escolhas leves/rosa/xadrez chegaram com massa 1,3 e textura `car-light-pink-checks`.
+- Confirmação de tela cheia real: `document.fullscreenElement` presente; tela do jogo com 1.080 px de altura, igual ao viewport.
+- Formação inicial observada: jogador + três CPUs, zero fantasmas.
+- Transições controladas por eliminação: fase 2 com duas CPUs, dois fantasmas e rotação; fase 3 com uma CPU, quatro fantasmas e rotação. Peso, cor e estampa preservados. Incluído empate controlado entre tempos das CPUs, que avança uma fase por vez.
+- Queda controlada iniciou em 15 s; relógio diminuiu fora; novo salto e aterrissagem restauraram exatamente 15 s, mantendo massa 4.
+- Pausa congelou o tempo de simulação.
+- Viewport de 390 × 844: seleção sem transbordamento horizontal e tela com 844 px de altura. Laterais com vista de cima e perfil.
+- Arena em retrato: renderização de 390 × 844, câmera com zoom 0,75 e acompanhamento do jogador. Pressionar o acelerador da interface levou o carro à plataforma; liberação do botão funcionou.
+- Nenhum erro ou aviso de aplicação capturado nos testes de navegador.
 
-Os cenários controlados de eliminação exercitam os caminhos do jogo; não equivalem a afirmar que uma partida natural foi vencida. O balanceamento de dificuldade é inicial e pode ser ajustado após jogar.
+Os testes de transição e retorno usam estados controlados para verificar as regras; não equivalem a uma vitória natural. A verificação móvel é responsiva em navegador de desktop, sem alegação de teste em aparelho físico. A dificuldade continua sujeita a ajuste após jogar.

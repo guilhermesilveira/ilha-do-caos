@@ -1,18 +1,26 @@
 # Ilha do Caos
 
-Jogo single player em pixel art e vista de cima. Um jogador enfrenta dois robôs: acelere pela rampa, aterrisse na plataforma e empurre os adversários para fora. Na primeira fase, três carros fantasmas atacam os pilotos. Quando um piloto é eliminado, os dois finalistas enfrentam a plataforma giratória. O último piloto restante vence.
+Jogo single player, em pixel art e visto de cima, feito com Phaser 3.90.0 e sua física Matter integrada.
 
-## Jogar e desenvolver
+## Como jogar
 
-```sh
-npm ci
-npm run build
-npm run dev
-```
+A abertura tem três telas independentes, uma escolha por vez:
 
-Abra http://127.0.0.1:5198. O servidor é local. `npm run check` verifica a sintaxe, testa as regras e gera `dist/` para hospedagem estática. Os fontes e a versão exata da engine estão no repositório; Phaser é distribuído junto do jogo, sem depender de CDN. A fonte web é opcional e tem alternativas locais.
+1. **Peso:** leve (650 kg), médio (1.000 kg) ou pesado (1.600 kg).
+2. **Cor:** verde, lilás, laranja, azul, rosa ou branco.
+3. **Laterais:** sem estampa, raio, listras ou xadrez, com prévia lateral e vista de cima.
 
-## Controles
+Depois de confirmar as laterais, o jogo ocupa a tela inteira. Também solicita o modo de tela cheia do navegador; onde esse modo não está disponível, usa todo o viewport. A seleção não mostra a arena, regras extensas ou informações de outras etapas. As escolhas podem ser revistas com Voltar e são salvas localmente.
+
+Acelere pela única rampa e aterrisse na plataforma. Ao sair dela, você tem **15 segundos** para retornar pela rampa. A aterrissagem restaura os 15 segundos. Esse também é o prazo do primeiro salto. A terra de retorno é ampla: a área dirigível fora da plataforma é mais de três vezes a da primeira versão.
+
+| Fase | Competidores | Fantasmas | Plataforma |
+| --- | --- | --- | --- |
+| 1 | Jogador + 3 CPUs | Nenhum | Parada |
+| 2 | Jogador + 2 CPUs | 2 | Giratória |
+| 3 | Jogador + 1 CPU | 4 | Giratória, mais rápida |
+
+A eliminação de uma CPU avança a fase. Os sobreviventes são reposicionados em segurança, mantendo a personalização; os eliminados continuam fora. Os fantasmas empurram os pilotos, mas não são competidores. A derrota do jogador encerra a partida. Em empates entre CPUs, uma é eliminada por transição de fase; se o jogador também esgotar o tempo, a derrota tem prioridade.
 
 | Ação | Teclado |
 | --- | --- |
@@ -23,30 +31,24 @@ Abra http://127.0.0.1:5198. O servidor é local. `npm run check` verifica a sint
 | Pausar / continuar | P / Esc |
 | Reiniciar partida | R |
 
-Há controles por toque em telas pequenas e dispositivos com toque, som opcional, tela cheia e um manual dentro do jogo.
+Há controles por toque, som opcional e botão para alternar tela cheia. Em retrato, a câmera acompanha o jogador para manter os carros legíveis; em paisagem, mostra a ilha inteira. O jogo pausa ao perder o foco. A opção Escolher carro fica disponível na pausa e no resultado.
 
-## Regras e escolhas do protótipo
+## Desenvolvimento
 
-- Faísca: 650 kg, verde, raio, mais rápido e ágil, fácil de empurrar.
-- Trovão: 1.000 kg, lilás, listras, equilíbrio entre controle e massa.
-- Brutamontes: 1.600 kg, laranja, xadrez, pesado e menos ágil.
-- A rampa é única e fixa. Com velocidade suficiente, o salto acontece automaticamente.
-- Cada piloto tem 20 segundos para o primeiro salto. Depois de aterrissar, sair da plataforma inicia exatamente dez segundos para retornar pela rampa. Voltar restaura os dez segundos.
-- A pista inferior contorna a plataforma e permite voltar até a rampa. As laterais elevadas impedem entrada sem salto.
-- Os fantasmas são perigos, não competidores: não são contados na eliminação e saem na final.
-- A fase 2 começa com ambos os finalistas reposicionados em segurança. A superfície, sua área de segurança e os carros giram juntos; o deslizamento para fora cresce gradualmente.
-- Empate por eliminação simultânea do jogador conta como derrota. Não há eliminações roteirizadas dos robôs.
-- O jogo pausa ao perder o foco. Não há multiplayer ou serviço de pontuação nesta versão.
+```sh
+npm ci
+npm run check
+npm run dev
+```
 
-## Engine e estrutura
+Abra http://127.0.0.1:5198. `npm run check` confere sintaxe, executa oito testes das regras e gera `dist/`. A versão exata da engine é distribuída com o jogo, sem CDN. A fonte web é opcional, com alternativas locais.
 
-[Phaser 3.90.0](https://phaser.io/download/release/v3.90.0) cuida de cenas, renderização, teclado, texturas, áudio, temporizadores e animações. A [física Matter integrada ao Phaser](https://docs.phaser.io/phaser/concepts/physics/matter) cuida de corpos, massa, força, restituição e colisões. O salto usa uma animação da engine porque é um arco visual em um mundo 2D sem gravidade. Arte original desenhada em texturas de pixels; nenhum personagem ou recurso de Mario Kart é usado.
+- `src/game.js`: cena Phaser, física, câmera, pilotos e fases.
+- `src/rules.js`: pesos, pinturas, laterais, formação das fases e regras.
+- `src/car-art.js`: arte original do carro e marcações laterais, usadas nas prévias e texturas.
+- `src/main.js`: fluxo de seleção, HUD e controles.
+- `public/`: HTML e CSS das telas.
+- `test/`: contratos das regras.
+- `.openai/hosting.json`: identidade de hospedagem e saída estática.
 
-- `src/game.js`: cena Phaser, arena, física, pilotos e adversários.
-- `src/rules.js`: parâmetros e regras de segurança / eliminação.
-- `src/main.js`: garagem, HUD e acessibilidade do site.
-- `public/`: interface e estilos.
-- `test/`: contratos das regras centrais.
-- `.openai/hosting.json`: identidade e saída estática no Sites.
-
-O código-fonte deste projeto fica no repositório privado do proprietário. Phaser tem licença MIT, copiada para `dist/vendor/PHASER-LICENSE.md` na compilação. Os pesos são parâmetros de jogo, não uma simulação automotiva real.
+[Phaser](https://phaser.io/download/release/v3.90.0) fornece renderização, cenas, áudio, teclado, texturas, temporizadores e animações. [Matter](https://docs.phaser.io/phaser/concepts/physics/matter) fornece corpos, massa, força e colisões. O salto é um arco visual animado pela engine em um mundo 2D sem gravidade. Nenhum personagem ou recurso de Mario Kart é usado. Phaser tem licença MIT, copiada para a distribuição. O código do jogo permanece no repositório privado do proprietário.
