@@ -12,7 +12,7 @@ A abertura tem três telas independentes, uma escolha por vez:
 
 Depois de confirmar as laterais, o jogo ocupa a tela inteira. Também solicita o modo de tela cheia do navegador; onde esse modo não está disponível, usa todo o viewport. A seleção não mostra a arena, regras extensas ou informações de outras etapas. As escolhas podem ser revistas com Voltar e são salvas localmente.
 
-Acelere pela única rampa e aterrisse na plataforma. Ao sair dela, você tem **15 segundos** para retornar pela rampa. A aterrissagem restaura os 15 segundos. Esse também é o prazo do primeiro salto. A terra de retorno é ampla: a área dirigível fora da plataforma é mais de três vezes a da primeira versão.
+Acelere pela única rampa e salte o vão até a plataforma. A rampa fica fora de toda a área alcançada pelo giro; o salto aterrissa na parte interna da plataforma, inclusive nas fases giratórias. Ao sair dela, você tem **15 segundos** para retornar pela rampa. A aterrissagem restaura os 15 segundos. Esse também é o prazo do primeiro salto. A terra de retorno é ampla: a área dirigível fora da plataforma é mais de três vezes a da primeira versão.
 
 | Fase | Competidores | Fantasmas | Plataforma |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ Acelere pela única rampa e aterrisse na plataforma. Ao sair dela, você tem **1
 | 2 | Jogador + 2 CPUs | 2 | Giratória |
 | 3 | Jogador + 1 CPU | 4 | Giratória, mais rápida |
 
-A eliminação de uma CPU avança a fase. Os sobreviventes são reposicionados em segurança, mantendo a personalização; os eliminados continuam fora. Os fantasmas empurram os pilotos, mas não são competidores. A derrota do jogador encerra a partida. Em empates entre CPUs, uma é eliminada por transição de fase; se o jogador também esgotar o tempo, a derrota tem prioridade.
+A eliminação de uma CPU avança a fase. Os sobreviventes são reposicionados em segurança, mantendo a personalização; os eliminados continuam fora. Os fantasmas empurram os pilotos, mas não são competidores. Eles também caem, precisam dirigir de volta pela rampa e saltar para retornar. Não têm cronômetro de eliminação e podem hesitar ou errar curvas. CPUs e fantasmas usam cores diferentes da escolhida pelo jogador; os carros não exibem nomes. A derrota do jogador encerra a partida. Em empates entre CPUs, uma é eliminada por transição de fase; se o jogador também esgotar o tempo, a derrota tem prioridade.
 
 | Ação | Teclado |
 | --- | --- |
@@ -41,7 +41,7 @@ npm run check
 npm run dev
 ```
 
-Abra http://127.0.0.1:5198. `npm run check` confere sintaxe, executa oito testes das regras e gera `dist/`. A versão exata da engine é distribuída com o jogo, sem CDN. A fonte web é opcional, com alternativas locais.
+Abra http://127.0.0.1:5198. `npm run check` confere sintaxe, executa doze testes das regras e gera `dist/`. A versão exata da engine é distribuída com o jogo, sem CDN. A fonte web é opcional, com alternativas locais.
 
 - `src/game.js`: cena Phaser, física, câmera, pilotos e fases.
 - `src/rules.js`: pesos, pinturas, laterais, formação das fases e regras.

@@ -1,4 +1,4 @@
-import { ARENA, CARS, PAINTS, DECALS, PHASES, WORLD, RAMP, OUT_SECONDS, buildCar, normalizeChoices, advanceClock, matchOutcome, onPlatform, wrapAngle } from './rules.js';
+import { ARENA, CARS, DECALS, PHASES, WORLD, RAMP, OUT_SECONDS, buildCar, normalizeChoices, opponentPaints, isRampLaunch, jumpTarget, advanceClock, matchOutcome, onPlatform, wrapAngle } from './rules.js';
 import { drawCar } from './car-art.js';
 
 const { Body } = Phaser.Physics.Matter.Matter;
@@ -70,12 +70,6 @@ export class IslandScene extends Phaser.Scene {
       const t = this.textures.createCanvas(key, width, height), c = t.context;
       c.imageSmoothingEnabled = false; draw(c); t.refresh();
     };
-    texture('ghost', 32, 48, c => {
-      c.fillStyle = '#302d53'; c.fillRect(0, 7, 7, 11); c.fillRect(25, 7, 7, 11); c.fillRect(0, 32, 7, 12); c.fillRect(25, 32, 7, 12);
-      c.fillStyle = '#a9b7dc'; c.fillRect(5, 5, 22, 37); c.fillRect(9, 1, 14, 44);
-      c.fillStyle = '#e2f5ef'; c.fillRect(8, 9, 16, 16); c.fillRect(8, 25, 4, 5); c.fillRect(16, 25, 4, 5);
-      c.fillStyle = '#59457a'; c.fillRect(10, 15, 4, 5); c.fillRect(19, 15, 4, 5);
-    });
     texture('platform', 384, 322, c => {
       c.fillStyle = '#182c32'; c.fillRect(0, 0, 384, 322);
       c.fillStyle = '#def194'; c.fillRect(4, 4, 376, 314);
@@ -94,6 +88,16 @@ export class IslandScene extends Phaser.Scene {
     if(this.textures.exists(car.texture)) return;
     const texture=this.textures.createCanvas(car.texture,40,60),ctx=texture.context;
     ctx.imageSmoothingEnabled=false;ctx.scale(1.25,1.25);drawCar(ctx,car);texture.refresh();
+  }
+  ensureGhostTexture(car) {
+    const key=`ghost-${car.paint}`;
+    if(!this.textures.exists(key)){
+      const texture=this.textures.createCanvas(key,40,60),c=texture.context;
+      c.imageSmoothingEnabled=false;c.scale(1.25,1.25);drawCar(c,car);
+      c.fillStyle='#f3f8e8';c.fillRect(8,8,16,16);c.fillRect(8,24,4,5);c.fillRect(16,24,4,5);
+      c.fillStyle='#33434b';c.fillRect(10,14,4,5);c.fillRect(19,14,4,5);texture.refresh();
+    }
+    return key;
   }
   fitCamera() {
     const {width,height}=this.scale.gameSize;
@@ -116,16 +120,19 @@ export class IslandScene extends Phaser.Scene {
     rect(282,114,716,736,0x778574);rect(292,124,696,716,0x566c60);rect(352,184,576,596,0xc7be91);
     for(let y=143;y<815;y+=38){rect(320,y,4,20,0xaabd91);rect(958,y,4,20,0xaabd91);}
     for(let x=358;x<936;x+=38){rect(x,151,20,4,0xaabd91);rect(x,809,20,4,0xaabd91);}
-    rect(540,550,200,366,0x42565a);rect(552,550,176,366,0x657771);
-    for(let y=555;y<910;y+=24){rect(540,y,8,12,0xdce4b0);rect(732,y,8,12,0xdce4b0);}
-    rect(537,578,206,65,0x192f38);rect(544,574,192,62,0xcab568);rect(552,574,176,54,0x8b8f62);
-    for(let y=578;y<628;y+=10)rect(552,y,176,3,0xbfc27a);
-    for(let x=569;x<722;x+=24){rect(x,592,6,15,0xe3edb1);rect(x-4,595,14,4,0xe3edb1);}
+    const front=RAMP.frontY,back=front+RAMP.height;
+    rect(540,back-6,200,922-back,0x42565a);rect(552,back-6,176,922-back,0x657771);
+    for(let y=back;y<910;y+=24){rect(540,y,8,12,0xdce4b0);rect(732,y,8,12,0xdce4b0);}
+    // A visible jump gap stays clear even when the deck's corner points south.
+    rect(536,front-38,208,38,0x233f43);rect(536,front-38,208,4,0x88a08a);
+    rect(537,front+4,206,RAMP.height+3,0x192f38);rect(544,front,192,RAMP.height,0xcab568);rect(552,front,176,RAMP.height-8,0x8b8f62);
+    for(let y=front+4;y<back-8;y+=10)rect(552,y,176,3,0xbfc27a);
+    for(let x=569;x<722;x+=24){rect(x,front+18,6,15,0xe3edb1);rect(x-4,front+21,14,4,0xe3edb1);}
     for(let x=552;x<728;x+=16)for(let y=876;y<908;y+=16)rect(x,y,16,16,((x+y)/16)%2===0?0xe3e4bf:0x324c50);
     for(const[x,y]of[[95,98],[1180,95],[100,835],[1180,837],[170,400],[1110,395]]){
       rect(x+9,y+8,7,30,0x756f4e);rect(x-8,y+3,40,12,0x4d7357);rect(x+4,y-10,14,38,0x4d7357);rect(x-3,y-3,28,26,0x5c8860);rect(x+6,y+3,10,11,0x86a16b);
     }
-    this.add.text(640,711,'↑  RAMPA  ↑',{fontFamily:'monospace',fontSize:'17px',color:'#dbe6b7'}).setOrigin(.5).setDepth(1);
+    this.add.text(640,RAMP.frontY+RAMP.height+49,'↑  RAMPA  ↑',{fontFamily:'monospace',fontSize:'17px',color:'#dbe6b7'}).setOrigin(.5).setDepth(1);
     for(const x of [320,960])this.add.text(x,694,'↓ RETORNO',{fontFamily:'monospace',fontSize:'14px',color:'#d0d7ac'}).setOrigin(.5).setDepth(1);
   }
   makeGroundWalls() {
@@ -145,10 +152,11 @@ export class IslandScene extends Phaser.Scene {
     for(const r of [...this.cars,...this.ghosts])this.removeCar(r);
     this.cars=[];this.ghosts=[];this.selected=normalizeChoices(choices);this.mode='countdown';this.phase=1;this.angle=0;this.elapsed=0;this.phaseElapsed=0;this.lastBump=-1;this.touch={};
     this.deck.setRotation(0);this.deckShadow.setRotation(0);this.updateWalls();this.matter.world.pause();
-    this.player=this.makeCar(640,815,buildCar(this.selected),true,'VOCÊ');
+    this.player=this.makeCar(640,815,buildCar(this.selected),true,'player');
     this.fitCamera();this.cameras.main.centerOn(this.player.sprite.x,this.player.sprite.y);
     const spawns=[[575,860],[705,860],[640,902]];
-    ['BYTE','NOVA','PIXEL'].forEach((name,i)=>this.makeCar(...spawns[i],buildCar({weight:CARS[i].id,paint:PAINTS[(i+1)%PAINTS.length].id,decal:DECALS[(i+1)%DECALS.length].id}),false,name));
+    const paints=opponentPaints(this.selected.paint);
+    spawns.forEach((spawn,i)=>this.makeCar(...spawn,buildCar({weight:CARS[i].id,paint:paints[i].id,decal:DECALS[(i+1)%DECALS.length].id}),false,`cpu-${i+1}`));
     this.emit('start');
     this.emit('banner',{kicker:'FASE 1 · VOCÊ + 3 CPUs · SEM FANTASMAS',title:'3',text:'Segure ↑ ou W e acelere pela rampa.'});
     let count=3;
@@ -160,20 +168,22 @@ export class IslandScene extends Phaser.Scene {
   }
   makeCar(x,y,config,player,name,ghost=false) {
     if(!ghost)this.ensureCarTexture(config);
-    const sprite=this.matter.add.image(x,y,ghost?'ghost':config.texture,null,{shape:{type:'rectangle',width:32,height:48},frictionAir:.035,restitution:.65,friction:0});
+    const texture=ghost?this.ensureGhostTexture(config):config.texture;
+    const sprite=this.matter.add.image(x,y,texture,null,{shape:{type:'rectangle',width:32,height:48},frictionAir:.035,restitution:.65,friction:0});
     sprite.setMass(ghost?1.8:config.mass).setFixedRotation().setData('car',true).setDepth(5);
     const shadow=this.add.ellipse(x+4,y+5,36,45,0x0a2027,.3).setDepth(4);
-    const label=this.add.text(x,y-43,ghost?'':name,{fontFamily:'monospace',fontSize:'10px',color:player?'#efffc5':'#e1e6d4',backgroundColor:player?'#243c32':'#23333c',padding:{x:5,y:3}}).setOrigin(.5).setDepth(8);
     const timer=this.add.text(x,y+39,'',{fontFamily:'monospace',fontSize:'14px',color:'#ffb29b',stroke:'#182329',strokeThickness:4}).setOrigin(.5).setDepth(8);
-    const r={sprite,shadow,label,timer,config,player,name,ghost,alive:true,surface:ghost?'deck':'ground',clock:OUT_SECONDS,landed:ghost,air:null,aiPath:y>740?2:0,decisionAt:0,target:{x:ARENA.x,y:ARENA.y},cooldown:0};
-    if(ghost) {sprite.setAlpha(.52);this.ghosts.push(r);}else this.cars.push(r);
+    const r={sprite,shadow,timer,config,player,name,ghost,alive:true,surface:ghost?'deck':'ground',clock:ghost?null:OUT_SECONDS,landed:ghost,air:null,aiPath:y>740?2:0,decisionAt:0,target:{x:ARENA.x,y:ARENA.y},cooldown:0,falls:0,jumps:0,landings:0,nextMistake:this.elapsed+Phaser.Math.FloatBetween(2,4),mistakeUntil:0,steerBias:0,mistakes:0};
+    if(ghost) {sprite.setAlpha(.65);this.ghosts.push(r);}else this.cars.push(r);
     this.setSurface(r,r.surface);return r;
   }
   spawnGhosts(count) {
     for(const g of this.ghosts)this.removeCar(g);this.ghosts=[];
+    const cpuPaints=new Set(this.cars.filter(r=>r.alive).map(r=>r.config.paint));
+    const paints=opponentPaints(this.selected.paint).filter(p=>!cpuPaints.has(p.id));
     for(let i=0;i<count;i++){
       const a=i*Math.PI*2/count+Math.PI/4;
-      const r=this.makeCar(ARENA.x+Math.cos(a)*140,ARENA.y+Math.sin(a)*107,{...buildCar(),mass:1.8},false,`FANTASMA ${i+1}`,true);
+      const r=this.makeCar(ARENA.x+Math.cos(a)*140,ARENA.y+Math.sin(a)*107,{...buildCar({paint:paints[i%paints.length].id}),mass:1.8},false,`ghost-${i+1}`,true);
       r.sprite.setRotation(a);r.decisionAt=this.elapsed+1+i*.3;
     }
   }
@@ -181,7 +191,7 @@ export class IslandScene extends Phaser.Scene {
     r.surface=surface;
     r.sprite.setCollisionCategory(surface==='deck'?DECK:GROUND).setCollidesWith(surface==='deck'?[DECK]:[GROUND,WALL]);
   }
-  removeCar(r) {r.sprite.destroy();r.shadow.destroy();r.label.destroy();r.timer.destroy();}
+  removeCar(r) {r.sprite.destroy();r.shadow.destroy();r.timer.destroy();}
   emit(kind,data) {this.game.events.emit('island-ui',{kind,data});}
   sfx(key,volume=.4) {if(!this.sound.mute && this.cache.audio.exists(key)) this.sound.play(key,{volume});}
   ensureMusic() {if(!this.sound.get('music')) this.sound.add('music',{loop:true,volume:.5}).play();else if(!this.sound.get('music').isPlaying) this.sound.get('music').play();}
@@ -208,22 +218,26 @@ export class IslandScene extends Phaser.Scene {
   }
   aiControls(r) {
     const s=r.sprite;
+    if(r.ghost&&this.elapsed>r.nextMistake){
+      r.nextMistake=this.elapsed+Phaser.Math.FloatBetween(3,5);r.mistakeUntil=this.elapsed+Phaser.Math.FloatBetween(.35,.8);r.steerBias=Phaser.Math.FloatBetween(-.4,.4);r.mistakes++;
+    }
+    if(r.ghost&&this.elapsed<r.mistakeUntil)return {gas:.15,turn:r.steerBias,brake:false};
     if(r.surface==='ground') {
       const side=s.x<ARENA.x?320:960;
-      if(r.aiPath===0){r.target={x:side,y:s.y};if(s.y>740)r.aiPath=2;else if(Math.abs(s.x-ARENA.x)>285)r.aiPath=1;}
-      if(r.aiPath===1){r.target={x:side,y:800};if(s.y>760)r.aiPath=2;}
+      if(r.aiPath===0){r.target={x:side,y:s.y};if(s.y>RAMP.approachY-70)r.aiPath=2;else if(Math.abs(s.x-ARENA.x)>285)r.aiPath=1;}
+      if(r.aiPath===1){r.target={x:side,y:RAMP.approachY+10};if(s.y>RAMP.approachY-45)r.aiPath=2;}
       if(r.aiPath===2){r.target={x:RAMP.x,y:RAMP.approachY};if(Math.hypot(s.x-RAMP.x,s.y-RAMP.approachY)<45)r.aiPath=3;}
-      if(r.aiPath===3)r.target={x:RAMP.x,y:530};
+      if(r.aiPath===3)r.target={x:RAMP.x,y:RAMP.takeoffY-60};
     } else if(this.elapsed>r.decisionAt) {
       r.decisionAt=this.elapsed+Phaser.Math.FloatBetween(.65,1.2);
       const targets=this.cars.filter(c=>c.alive&&c!==r&&c.surface==='deck');
       const target=targets.length?Phaser.Utils.Array.GetRandom(targets):null;
-      if(target && (r.ghost||Math.random()<.65)) {
+      if(target && Math.random()<(r.ghost ? .55 : .65)) {
         const dx=target.sprite.x-s.x,dy=target.sprite.y-s.y,len=Math.hypot(dx,dy)||1;
         r.target={x:target.sprite.x+dx/len*40,y:target.sprite.y+dy/len*40};
       } else {r.target={x:ARENA.x+Phaser.Math.Between(-115,115),y:ARENA.y+Phaser.Math.Between(-85,85)};}
       // Robots make imperfect decisions; no scripted eliminations.
-      if(!r.ghost && !onPlatform(s.x,s.y,this.angle,45) && Math.random()<.77) r.target={x:ARENA.x,y:ARENA.y};
+      if(!onPlatform(s.x,s.y,this.angle,45) && Math.random()<(r.ghost ? .35 : .77)) r.target={x:ARENA.x,y:ARENA.y};
     }
     const desired=Math.atan2(r.target.x-s.x,-(r.target.y-s.y)),diff=wrapAngle(desired-s.rotation);
     const turn=clamp(diff*1.9,-1,1),gas=Math.abs(diff)>1.6 ? .24 : Math.abs(diff)>.8 ? .55 : 1;
@@ -231,15 +245,16 @@ export class IslandScene extends Phaser.Scene {
   }
   tryJump(r) {
     const s=r.sprite, v=s.body.velocity;
-    if(r.surface==='ground' && s.y<RAMP.takeoffY+10 && s.y>RAMP.takeoffY-50 && Math.abs(s.x-RAMP.x)<RAMP.halfWidth && v.y< -2.1 && this.elapsed>r.cooldown) {
-      const start={x:s.x,y:s.y},end={x:clamp(s.x+v.x*22,ARENA.x-270,ARENA.x+270),y:s.y-115-Math.abs(v.y)*10};
+    if(r.surface==='ground' && isRampLaunch(s,v) && this.elapsed>r.cooldown) {
+      const start={x:s.x,y:s.y},end=jumpTarget(start,v);r.jumps++;
+      const landingVelocity={x:v.x*.35,y:v.y*.25};
       r.air={progress:0,start,end};s.setStatic(true).setCollidesWith([]);this.sfx('jump',.25);
-      this.tweens.add({targets:r.air,progress:1,duration:650,ease:'Linear',onComplete:()=>{
+      this.tweens.add({targets:r.air,progress:1,duration:RAMP.flightMs,ease:'Linear',onComplete:()=>{
         if(!r.alive) return;
         r.air=null;s.setScale(1);s.setStatic(false).setMass(r.ghost?1.8:r.config.mass).setFixedRotation();
-        s.setVelocity(v.x*.55,v.y*.4);r.cooldown=this.elapsed+1;
+        s.setVelocity(landingVelocity.x,landingVelocity.y);r.cooldown=this.elapsed+1;
         if(onPlatform(s.x,s.y,this.angle)) {
-          this.setSurface(r,'deck');r.landed=true;r.clock=OUT_SECONDS;
+          this.setSurface(r,'deck');r.landed=true;r.clock=r.ghost?null:OUT_SECONDS;r.landings++;
           if(r.player) this.emit('landed');this.sparks(s.x,s.y,0xd5ed9f);
         }else {this.setSurface(r,'ground');r.aiPath=0;this.pushOutside(r);}
       }});
@@ -253,12 +268,12 @@ export class IslandScene extends Phaser.Scene {
     s.setPosition(ARENA.x+x*c-y*sn,ARENA.y+x*sn+y*c);
   }
   drop(r) {
-    this.setSurface(r,'ground');r.clock=OUT_SECONDS;r.aiPath=0;r.cooldown=this.elapsed+.5;this.pushOutside(r);
+    this.setSurface(r,'ground');r.clock=r.ghost?null:OUT_SECONDS;r.falls++;r.aiPath=0;r.cooldown=this.elapsed+.5;this.pushOutside(r);
     if(r.player) {this.sfx('fall',.25);this.emit('fell');}
   }
   eliminate(r) {
-    r.alive=false;r.sprite.setStatic(true).setCollidesWith([]);r.label.setText('FORA');r.timer.setText('');
-    this.tweens.add({targets:[r.sprite,r.shadow,r.label],alpha:0,duration:500});
+    r.alive=false;r.sprite.setStatic(true).setCollidesWith([]);r.timer.setText('');
+    this.tweens.add({targets:[r.sprite,r.shadow],alpha:0,duration:500});
     if(!r.ghost) this.sfx('fall',.3);
   }
   beginPhase(next) {
@@ -332,13 +347,11 @@ export class IslandScene extends Phaser.Scene {
         this.steer(r,input.gas,input.turn,input.brake,dt);
         this.tryJump(r);
         if(r.surface==='deck'&&!onPlatform(s.x,s.y,this.angle,3)) {
-          if(r.ghost) {
-            const a=Phaser.Math.FloatBetween(0,Math.PI*2);s.setPosition(ARENA.x+Math.cos(a)*125,ARENA.y+Math.sin(a)*90).setVelocity(0,0);r.decisionAt=0;
-          }else this.drop(r);
+          this.drop(r);
         }
         r.shadow.setPosition(s.x+4,s.y+5).setScale(1);
       }
-      r.shadow.setRotation(s.rotation);r.label.setPosition(s.x,s.y-43);r.timer.setPosition(s.x,s.y+40);
+      r.shadow.setRotation(s.rotation);r.timer.setPosition(s.x,s.y+40);
       if(!r.ghost) {
         const safe=r.surface==='deck'&&!r.air;
         r.clock=advanceClock(r.clock,safe,dt);

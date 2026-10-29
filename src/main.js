@@ -119,12 +119,15 @@ for(const b of document.querySelectorAll('[data-control]')) {
 }
 window.addEventListener('blur',()=>{document.querySelectorAll('[data-control]').forEach(b=>b.classList.remove('held'));});
 window.addEventListener('keydown',e=>{
+  // During play Phaser must receive the original event before it captures it.
+  if($('setup-screen').hidden)return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
-  if(!$('setup-screen').hidden&&['ArrowLeft','ArrowRight'].includes(e.key)){
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){
     const info=steps[step],index=info.options.findIndex(o=>o.id===choices[info.key]);
     choose(info.options[(index+(e.key==='ArrowRight'?1:-1)+info.options.length)%info.options.length].id);
   }
 });
 renderStep();
+const diagnosticCar=r=>({id:r.name,player:r.player,alive:r.alive,surface:r.surface,air:!!r.air,clock:r.clock,x:r.sprite.x,y:r.sprite.y,mass:r.sprite.body.mass,paint:r.config.paint,decal:r.config.decal,texture:r.sprite.texture.key,falls:r.falls,jumps:r.jumps,landings:r.landings,mistakes:r.mistakes});
 window.islandDiagnostics=()=>({engine:`Phaser ${Phaser.VERSION}`,physics:'Matter',setupStep:step+1,choices:{...choices},world:WORLD,mode:scene?.mode||'setup',phase:scene?.phase,angle:scene?.angle,elapsed:scene?.elapsed,
-  racers:scene?.cars.map(r=>({name:r.name,player:r.player,alive:r.alive,surface:r.surface,clock:r.clock,x:r.sprite.x,y:r.sprite.y,mass:r.sprite.body.mass,paint:r.config.paint,decal:r.config.decal,texture:r.sprite.texture.key})),ghosts:scene?.ghosts.length||0});
+  racers:scene?.cars.map(diagnosticCar),ghosts:scene?.ghosts.length||0,ghostCars:scene?.ghosts.map(diagnosticCar)});

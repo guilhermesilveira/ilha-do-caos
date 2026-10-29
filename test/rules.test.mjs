@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CARS, PAINTS, DECALS, PHASES, WORLD, ARENA, OUT_SECONDS, buildCar, normalizeChoices, advanceClock, matchOutcome, onPlatform } from '../src/rules.js';
+import { CARS, PAINTS, DECALS, PHASES, WORLD, ARENA, RAMP, PLATFORM_SWEEP_RADIUS, OUT_SECONDS, buildCar, normalizeChoices, opponentPaints, isRampLaunch, jumpTarget, advanceClock, matchOutcome, onPlatform } from '../src/rules.js';
 
 test('a fall grants exactly 15 seconds and landing restores the full 15',()=>{
   assert.equal(OUT_SECONDS,15);
@@ -51,4 +51,36 @@ test('drivable ground outside the platform is more than three times the original
   const previous=676*618-platform;
   assert.ok(WORLD.ground.width*WORLD.ground.height-platform>previous*3);
   for(const clearance of [ARENA.x-ARENA.halfW-WORLD.ground.x,ARENA.y-ARENA.halfH-WORLD.ground.y,WORLD.ground.x+WORLD.ground.width-ARENA.x-ARENA.halfW,WORLD.ground.y+WORLD.ground.height-ARENA.y-ARENA.halfH])assert.ok(clearance>=200);
+});
+test('every player paint is excluded from the complete opponent palette',()=>{
+  for(const player of PAINTS){
+    const opponents=opponentPaints(player.id);
+    assert.equal(opponents.length,5);
+    assert.ok(opponents.every(p=>p.id!==player.id&&p.color!==player.color));
+    assert.equal(new Set(opponents.map(p=>p.id)).size,5);
+  }
+});
+test('the ramp stays clear of the entire rotating collision barrier',()=>{
+  assert.ok(RAMP.frontY-(ARENA.y+PLATFORM_SWEEP_RADIUS)>=38);
+  // Test actual barrier corners throughout a full rotation, with car nose room.
+  const corners=[[198,172],[-198,172],[203,162],[-203,162]];
+  for(let degrees=0;degrees<360;degrees++)for(const[x,y]of corners){
+    const a=degrees*Math.PI/180,worldY=ARENA.y+x*Math.sin(a)+y*Math.cos(a);
+    assert.ok(worldY+30<RAMP.takeoffY-18);
+  }
+});
+test('aligned jumps at all weights and speeds fit the platform throughout its rotation',()=>{
+  for(const car of CARS)for(const speed of [2.2,3,car.speed])for(const offset of [-75,0,75])for(const vx of [-4,0,4]){
+    const start={x:RAMP.x+offset,y:RAMP.takeoffY},velocity={x:vx,y:-speed};
+    assert.ok(isRampLaunch(start,velocity));
+    const landing=jumpTarget(start,velocity);
+    for(let degrees=0;degrees<360;degrees+=5)assert.ok(onPlatform(landing.x,landing.y,degrees*Math.PI/180,36));
+  }
+});
+test('a jump requires forward speed on the ramp, not entry from the side or below',()=>{
+  const p={x:RAMP.x,y:RAMP.takeoffY};
+  assert.equal(isRampLaunch(p,{x:0,y:0}),false);
+  assert.equal(isRampLaunch(p,{x:0,y:3}),false);
+  assert.equal(isRampLaunch({x:RAMP.x+100,y:p.y},{x:0,y:-4}),false);
+  assert.equal(isRampLaunch({x:p.x,y:RAMP.frontY-20},{x:0,y:-4}),false);
 });
