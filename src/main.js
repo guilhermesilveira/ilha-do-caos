@@ -64,10 +64,10 @@ function renderState(data) {
   $('safety').classList.toggle('danger',Boolean(player?.landed&&!player.safe&&!player.air));
   $('game-tip').textContent=player?.landed&&!player.safe?`VOLTE PELA RAMPA · ${OUT_SECONDS} SEGUNDOS`:'↑ ACELERA · ← → VIRA · ↓ RÉ · ESPAÇO FREIA';
 }
-function attachGame() {
-  game=createGame();
+function attachGame(audioContext) {
+  game=createGame(audioContext);
   new ResizeObserver(syncGameSize).observe($('game'));
-  game.events.once('island-ready',s=>{scene=s;game.sound.mute=true;if(pendingStart){pendingStart=false;scene.start(choices);}});
+  game.events.once('island-ready',s=>{scene=s;game.sound.mute=false;if(pendingStart){pendingStart=false;scene.start(choices);}});
   game.events.on('island-ui',({kind,data})=>{
     if(kind==='banner')showBanner(data);
     if(kind==='start'){$('pause').disabled=true;$('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pausar jogo');}
@@ -84,23 +84,34 @@ function attachGame() {
 }
 export async function beginGame() {
   saveChoices();$('setup-screen').hidden=true;$('play-screen').hidden=false;
+  // Resume from this actual Play gesture, before awaiting browser fullscreen.
+  // Phaser receives an already-running context even though assets load later.
+  let audioContext=game?.sound.context;
+  try {const Context=window.AudioContext||window.webkitAudioContext;if(!game&&Context)audioContext=new Context();} catch { /* Phaser can fall back to HTML audio. */ }
+  const audioReady=audioContext?.resume().catch(()=>{});
   // Best effort browser fullscreen, with the whole viewport used in all browsers.
-  try {if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();} catch { /* Viewport mode already fills the screen. */ }
-  if(!game){pendingStart=true;showBanner({kicker:'ILHA DO CAOS',title:'Preparando…',text:''});attachGame();}
+  let fullscreenReady;
+  try {if(!document.fullscreenElement&&document.documentElement.requestFullscreen)fullscreenReady=document.documentElement.requestFullscreen().catch(()=>{});} catch { /* Viewport mode already fills the screen. */ }
+  await audioReady;
+  if(!game){pendingStart=true;showBanner({kicker:'ILHA DO CAOS',title:'Preparando…',text:''});attachGame(audioContext);}
   else {syncGameSize();scene.start(choices);}
+  await fullscreenReady;syncGameSize();
 }
+function wakeAudio() {game?.sound.context?.resume().catch(()=>{});}
 $('step-next').addEventListener('click',()=>{if(step<2){step++;renderStep(true);}else beginGame();});
 $('step-back').addEventListener('click',()=>{if(step>0){step--;renderStep(true);}});
-$('banner-action').addEventListener('click',()=>scene?.start(choices));
-$('resume').addEventListener('click',()=>scene?.togglePause());
+$('banner-action').addEventListener('click',()=>{wakeAudio();scene?.start(choices);});
+$('resume').addEventListener('click',()=>{wakeAudio();scene?.togglePause();});
 $('customize').addEventListener('click',()=>{
   scene?.menu();$('play-screen').hidden=true;$('setup-screen').hidden=false;step=0;renderStep(true);
 });
-$('pause').addEventListener('click',()=>scene?.togglePause());
+$('pause').addEventListener('click',()=>{wakeAudio();scene?.togglePause();});
 $('sound').addEventListener('click',()=>{
-  if(!game)return;game.sound.mute=!game.sound.mute;
-  $('sound').setAttribute('aria-pressed',String(!game.sound.mute));$('sound').setAttribute('aria-label',game.sound.mute?'Ativar som':'Desativar som');
-  if(!game.sound.mute&&scene?.mode==='playing')scene.ensureMusic();
+  if(!game)return;
+  const muted=!game.sound.mute;game.sound.mute=muted;
+  // The Web Audio gain getter may still report the previous render quantum.
+  $('sound').setAttribute('aria-pressed',String(!muted));$('sound').setAttribute('aria-label',muted?'Ativar som':'Desativar som');
+  if(!muted){wakeAudio();if(scene?.mode==='playing')scene.ensureMusic();}
 });
 $('fullscreen').addEventListener('click',async()=>{
   try {if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();} catch { /* Viewport fallback. */ }
@@ -130,4 +141,6 @@ window.addEventListener('keydown',e=>{
 renderStep();
 const diagnosticCar=r=>({id:r.name,player:r.player,alive:r.alive,surface:r.surface,air:!!r.air,clock:r.clock,x:r.sprite.x,y:r.sprite.y,mass:r.sprite.body.mass,paint:r.config.paint,decal:r.config.decal,texture:r.sprite.texture.key,falls:r.falls,jumps:r.jumps,landings:r.landings,mistakes:r.mistakes});
 window.islandDiagnostics=()=>({engine:`Phaser ${Phaser.VERSION}`,physics:'Matter',setupStep:step+1,choices:{...choices},world:WORLD,mode:scene?.mode||'setup',phase:scene?.phase,angle:scene?.angle,elapsed:scene?.elapsed,
-  racers:scene?.cars.map(diagnosticCar),ghosts:scene?.ghosts.length||0,ghostCars:scene?.ghosts.map(diagnosticCar)});
+  racers:scene?.cars.map(diagnosticCar),ghosts:scene?.ghosts.length||0,ghostCars:scene?.ghosts.map(diagnosticCar),
+  audio:{muted:game?.sound.mute,context:game?.sound.context?.state,collisions:scene?.bumpCount||0,
+    loops:game?.sound.sounds.filter(s=>s.loop).map(s=>({key:s.key,playing:s.isPlaying,paused:s.isPaused,rate:s.rate,volume:s.volume}))}});

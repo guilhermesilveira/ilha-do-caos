@@ -12,11 +12,11 @@ A abertura tem três telas independentes, uma escolha por vez:
 
 Depois de confirmar as laterais, o jogo ocupa a tela inteira. Também solicita o modo de tela cheia do navegador; onde esse modo não está disponível, usa todo o viewport. A seleção não mostra a arena, regras extensas ou informações de outras etapas. As escolhas podem ser revistas com Voltar e são salvas localmente.
 
-Acelere pela única rampa e salte o vão até a plataforma. A rampa fica fora de toda a área alcançada pelo giro; o salto aterrissa na parte interna da plataforma, inclusive nas fases giratórias. Ao sair dela, você tem **15 segundos** para retornar pela rampa. A aterrissagem restaura os 15 segundos. Esse também é o prazo do primeiro salto. A terra de retorno é ampla: a área dirigível fora da plataforma é mais de três vezes a da primeira versão.
+Acelere pela única rampa e salte o vão até a plataforma. A rampa fica fora de toda a área alcançada pelo giro; o salto aterrissa na parte interna da plataforma, inclusive nas fases giratórias. Ao sair dela, você tem **13 segundos** para retornar pela rampa. A aterrissagem restaura os 13 segundos. Esse também é o prazo do primeiro salto. A terra de retorno é ampla: a área dirigível fora da plataforma é mais de três vezes a da primeira versão.
 
 | Fase | Competidores | Fantasmas | Plataforma |
 | --- | --- | --- | --- |
-| 1 | Jogador + 3 CPUs | Nenhum | Parada |
+| 1 | Jogador + 3 CPUs | 1 | Parada |
 | 2 | Jogador + 2 CPUs | 2 | Giratória |
 | 3 | Jogador + 1 CPU | 4 | Giratória, mais rápida |
 
@@ -31,7 +31,9 @@ A eliminação de uma CPU avança a fase. Os sobreviventes são reposicionados e
 | Pausar / continuar | P / Esc |
 | Reiniciar partida | R |
 
-Há controles por toque, som opcional e botão para alternar tela cheia. Em retrato, a câmera acompanha o jogador para manter os carros legíveis; em paisagem, mostra a ilha inteira. O jogo pausa ao perder o foco. A opção Escolher carro fica disponível na pausa e no resultado.
+Há controles por toque, som ativado ao começar (o botão ♪ silencia ou reativa) e botão para alternar tela cheia. Em retrato, a câmera acompanha o jogador para manter os carros legíveis; em paisagem, mostra a ilha inteira. O jogo pausa ao perder o foco. A opção Escolher carro fica disponível na pausa e no resultado.
+
+O motor acompanha a aceleração e a velocidade, as colisões têm impacto sonoro e uma trilha chiptune original toca em loop. A pausa interrompe música e motor; continuar retoma os sons sem duplicar as faixas. Todo o áudio é distribuído com o jogo e reproduzido pelo Phaser.
 
 ## Desenvolvimento
 
@@ -41,11 +43,13 @@ npm run check
 npm run dev
 ```
 
-Abra http://127.0.0.1:5198. `npm run check` confere sintaxe, executa doze testes das regras e gera `dist/`. A versão exata da engine é distribuída com o jogo, sem CDN. A fonte web é opcional, com alternativas locais.
+Abra http://127.0.0.1:5198. `npm run check` confere sintaxe, executa os testes das regras e do áudio e gera `dist/`. A versão exata da engine é distribuída com o jogo, sem CDN. A fonte web é opcional, com alternativas locais.
 
 - `src/game.js`: cena Phaser, física, câmera, pilotos e fases.
 - `src/rules.js`: pesos, pinturas, laterais, formação das fases e regras.
 - `src/car-art.js`: arte original do carro e marcações laterais, usadas nas prévias e texturas.
+- `src/audio.js`: resposta do motor à aceleração e velocidade.
+- `scripts/synthesize-audio.mjs`: síntese dos efeitos e da música original no build.
 - `src/main.js`: fluxo de seleção, HUD e controles.
 - `public/`: HTML e CSS das telas.
 - `test/`: contratos das regras.

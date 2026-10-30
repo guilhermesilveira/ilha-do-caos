@@ -1,5 +1,6 @@
 import { ARENA, CARS, DECALS, PHASES, WORLD, RAMP, OUT_SECONDS, buildCar, normalizeChoices, opponentPaints, isRampLaunch, jumpTarget, advanceClock, matchOutcome, onPlatform, wrapAngle } from './rules.js';
 import { drawCar } from './car-art.js';
+import { engineMix } from './audio.js';
 
 const { Body } = Phaser.Physics.Matter.Matter;
 const GROUND = 1, DECK = 2, WALL = 8;
@@ -28,10 +29,11 @@ export class IslandScene extends Phaser.Scene {
   constructor() { super('island'); }
   preload() {
     this.load.audio('jump', toneData([240, 340, 480, 640], .25));
-    this.load.audio('bump', toneData([110, 70, 40], .12, .15));
+    this.load.audio('bump', 'audio/bump.wav');
+    this.load.audio('engine', 'audio/engine.wav');
     this.load.audio('fall', toneData([330, 260, 170, 90], .5));
     this.load.audio('win', toneData([392, 494, 587, 784, 587, 784], 1.1));
-    this.load.audio('music', toneData([196, 0, 294, 330, 392, 0, 330, 294, 220, 0, 330, 392, 440, 392, 330, 0, 174, 0, 262, 294, 349, 0, 294, 262, 196, 294, 392, 440, 392, 330, 294, 0], 8, .08));
+    this.load.audio('music', 'audio/music.wav');
   }
   create() {
     this.mode = 'menu'; this.phase = 1; this.angle = 0; this.elapsed = 0;
@@ -55,8 +57,11 @@ export class IslandScene extends Phaser.Scene {
       if (this.mode !== 'playing') return;
       for (const pair of event.pairs) {
         const a = pair.bodyA.gameObject, b = pair.bodyB.gameObject;
-        if (a?.getData('car') && b?.getData('car') && this.elapsed - (this.lastBump || 0) > .15) {
-          this.lastBump = this.elapsed; this.sfx('bump', .26);
+        if (a?.getData('car') && b?.getData('car') && this.elapsed - this.lastBump > .12) {
+          const impact=Math.hypot(pair.bodyA.velocity.x-pair.bodyB.velocity.x,pair.bodyA.velocity.y-pair.bodyB.velocity.y);
+          const distance=Math.hypot((a.x+b.x)/2-this.player.sprite.x,(a.y+b.y)/2-this.player.sprite.y);
+          this.lastBump = this.elapsed; this.sfx('bump', clamp(.32+impact*.07,.32,.85)*clamp(1-distance/1100,.3,1));
+          this.bumpCount=(this.bumpCount||0)+1;
           this.sparks((a.x + b.x) / 2, (a.y + b.y) / 2, 0xffd887);
           if (!this.reducedMotion && (a === this.player?.sprite || b === this.player?.sprite)) this.cameras.main.shake(75, .0018);
         }
@@ -148,6 +153,7 @@ export class IslandScene extends Phaser.Scene {
     }
   }
   start(choices = {}) {
+    this.stopEngine();this.sound.get('music')?.stop();
     this.tweens.killAll();this.tweens.resumeAll();this.time.removeAllEvents();
     for(const r of [...this.cars,...this.ghosts])this.removeCar(r);
     this.cars=[];this.ghosts=[];this.selected=normalizeChoices(choices);this.mode='countdown';this.phase=1;this.angle=0;this.elapsed=0;this.phaseElapsed=0;this.lastBump=-1;this.touch={};
@@ -157,12 +163,13 @@ export class IslandScene extends Phaser.Scene {
     const spawns=[[575,860],[705,860],[640,902]];
     const paints=opponentPaints(this.selected.paint);
     spawns.forEach((spawn,i)=>this.makeCar(...spawn,buildCar({weight:CARS[i].id,paint:paints[i].id,decal:DECALS[(i+1)%DECALS.length].id}),false,`cpu-${i+1}`));
+    this.spawnGhosts(PHASES[0].ghosts);
     this.emit('start');
-    this.emit('banner',{kicker:'FASE 1 · VOCÊ + 3 CPUs · SEM FANTASMAS',title:'3',text:'Segure ↑ ou W e acelere pela rampa.'});
+    this.emit('banner',{kicker:'FASE 1 · VOCÊ + 3 CPUs · 1 FANTASMA',title:'3',text:'Segure ↑ ou W e acelere pela rampa.'});
     let count=3;
     this.time.addEvent({delay:750,repeat:2,callback:()=>{
       count--;if(count>0)this.emit('banner',{kicker:'PREPARE O SALTO',title:String(count),text:'Segure ↑ ou W. A rampa faz o resto.'});
-      else{this.mode='playing';this.matter.world.resume();this.emit('banner',null);this.ensureMusic();}
+      else{this.mode='playing';this.matter.world.resume();this.emit('banner',null);this.ensureMusic();this.updateEngine(0,.016);}
     }});
     this.publishState();
   }
@@ -194,7 +201,21 @@ export class IslandScene extends Phaser.Scene {
   removeCar(r) {r.sprite.destroy();r.shadow.destroy();r.timer.destroy();}
   emit(kind,data) {this.game.events.emit('island-ui',{kind,data});}
   sfx(key,volume=.4) {if(!this.sound.mute && this.cache.audio.exists(key)) this.sound.play(key,{volume});}
-  ensureMusic() {if(!this.sound.get('music')) this.sound.add('music',{loop:true,volume:.5}).play();else if(!this.sound.get('music').isPlaying) this.sound.get('music').play();}
+  ensureMusic() {
+    if(!this.cache.audio.exists('music'))return;
+    const music=this.sound.get('music')||this.sound.add('music',{loop:true,volume:.48});
+    if(music.isPaused)music.resume();else if(!music.isPlaying)music.play();
+  }
+  updateEngine(gas,dt) {
+    if(!this.cache.audio.exists('engine')||!this.player?.alive)return;
+    const engine=this.sound.get('engine')||this.sound.add('engine',{loop:true,volume:.045,rate:.72});
+    if(engine.isPaused)engine.resume();else if(!engine.isPlaying)engine.play();
+    const s=this.player.sprite, mix=engineMix(Math.hypot(s.body.velocity.x,s.body.velocity.y),this.player.config.speed,gas,!!this.player.air);
+    const blend=1-Math.exp(-dt*9);
+    engine.setRate(Phaser.Math.Linear(engine.rate,mix.rate,blend));
+    engine.setVolume(Phaser.Math.Linear(engine.volume,mix.volume,blend));
+  }
+  stopEngine() {this.sound.get('engine')?.stop();}
   sparks(x,y,tint) {
     for(let i=0;i<5;i++) {
       const p=this.add.image(x,y,'pixel').setTint(tint).setDepth(9);
@@ -232,7 +253,7 @@ export class IslandScene extends Phaser.Scene {
       r.decisionAt=this.elapsed+Phaser.Math.FloatBetween(.65,1.2);
       const targets=this.cars.filter(c=>c.alive&&c!==r&&c.surface==='deck');
       const target=targets.length?Phaser.Utils.Array.GetRandom(targets):null;
-      if(target && Math.random()<(r.ghost ? .55 : .65)) {
+      if(target && Math.random()<(r.ghost ? .85 : .65)) {
         const dx=target.sprite.x-s.x,dy=target.sprite.y-s.y,len=Math.hypot(dx,dy)||1;
         r.target={x:target.sprite.x+dx/len*40,y:target.sprite.y+dy/len*40};
       } else {r.target={x:ARENA.x+Phaser.Math.Between(-115,115),y:ARENA.y+Phaser.Math.Between(-85,85)};}
@@ -277,6 +298,7 @@ export class IslandScene extends Phaser.Scene {
     if(!r.ghost) this.sfx('fall',.3);
   }
   beginPhase(next) {
+    this.stopEngine();
     this.mode='transition';this.matter.world.pause();this.tweens.pauseAll();this.touch={};
     const phase=PHASES[next-1];
     this.emit('banner',{kicker:`FASE ${next} · VOCÊ + ${phase.cpus} CPU${phase.cpus>1?'s':''} + ${phase.ghosts} FANTASMAS`,title:phase.name,text:next===2?'A plataforma começa a girar. Fique perto do centro.':'Mais fantasmas. Mais giro. Derrube o último rival.'});
@@ -293,6 +315,7 @@ export class IslandScene extends Phaser.Scene {
     });
   }
   finish(win) {
+    this.stopEngine();
     this.mode='result';this.matter.world.pause();this.tweens.pauseAll();
     if(win) this.sfx('win',.35);
     this.emit('result',{win,elapsed:this.elapsed});this.publishState();
@@ -300,12 +323,13 @@ export class IslandScene extends Phaser.Scene {
   togglePause() {
     if(this.mode==='playing') {
       this.mode='paused';this.matter.world.pause();this.tweens.pauseAll();this.touch={};
-      this.sound.get('music')?.pause();this.emit('banner',{kicker:'DÁ UM RESPIRO.',title:'Pit stop.',text:'Pressione P, Esc ou o botão de pausa para continuar.'});this.emit('pause',true);
+      this.sound.get('music')?.pause();this.sound.get('engine')?.pause();this.emit('banner',{kicker:'DÁ UM RESPIRO.',title:'Pit stop.',text:'Pressione P, Esc ou o botão de pausa para continuar.'});this.emit('pause',true);
     }else if(this.mode==='paused') {
-      this.mode='playing';this.matter.world.resume();this.tweens.resumeAll();this.sound.get('music')?.resume();this.emit('banner',null);this.emit('pause',false);
+      this.mode='playing';this.matter.world.resume();this.tweens.resumeAll();this.ensureMusic();this.updateEngine(0,.016);this.emit('banner',null);this.emit('pause',false);
     }
   }
   menu() {
+    this.stopEngine();
     this.tweens.killAll();this.tweens.resumeAll();this.time.removeAllEvents();this.touch={};this.matter.world.pause();
     for(const r of [...this.cars,...this.ghosts]) this.removeCar(r);this.cars=[];this.ghosts=[];
     this.mode='menu';this.phase=1;this.angle=0;this.deck.setRotation(0);this.deckShadow.setRotation(0);this.sound.get('music')?.stop();
@@ -320,6 +344,8 @@ export class IslandScene extends Phaser.Scene {
     if(this.mode==='menu')return;
     if(this.mode!=='playing') return;
     const dt=Math.min(delta/1000,.05);this.elapsed+=dt;this.phaseElapsed+=dt;
+    const playerGas=(this.keys.UP.isDown||this.keys.W.isDown||this.touch.gas?1:0)-(this.keys.DOWN.isDown||this.keys.S.isDown||this.touch.reverse?1:0);
+    this.updateEngine(playerGas,dt);
     if(PHASES[this.phase-1].rotating) {
       // Rotation is applied to the surface AND its passengers, plus outward slip.
       const omega=(this.phase===3 ? .29 : .18)+Math.min(this.phaseElapsed/90,.12),da=omega*dt;this.angle+=da;
@@ -370,9 +396,9 @@ export class IslandScene extends Phaser.Scene {
   }
 }
 
-export function createGame() {
+export function createGame(audioContext) {
   return new Phaser.Game({type:Phaser.AUTO,parent:'game',width:WORLD.width,height:WORLD.height,backgroundColor:'#12313c',pixelArt:true,roundPixels:true,
     scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},
     physics:{default:'matter',matter:{gravity:{x:0,y:0},enableSleeping:false,positionIterations:8,velocityIterations:8}},
-    input:{activePointers:4},audio:{disableWebAudio:false},scene:[IslandScene],banner:false});
+    input:{activePointers:4},audio:{disableWebAudio:false,...(audioContext?{context:audioContext}:{})},scene:[IslandScene],banner:false});
 }

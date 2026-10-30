@@ -1,3 +1,17 @@
+# Validação — v0.4.0, 30 de outubro de 2026
+
+`npm run check` passou: sintaxe, 15 testes de regras/áudio e geração da distribuição. Os testes verificam o prazo exato de 13 segundos, as formações 3 CPUs/1 fantasma, 2/2 e 1/4, a resposta de pitch/volume à aceleração, WAVs PCM válidos, sinal não silencioso e sem clipping, e continuidade dos loops. Os contratos anteriores de rampa, giro, personalização e cores continuam passando.
+
+No navegador local, o clique real em Jogar criou um AudioContext já em execução, sem silenciar o jogo. Phaser decodificou música de 16 s, motor de 2 s e impacto de 0,24 s. Um analisador conectado à saída do mixer, depois do mute, mediu RMS 0,040 na música isolada, 0,011 no motor em marcha lenta e pico RMS 0,125 durante uma colisão física controlada. A seta ↑ foi mantida por 900 ms: 22 amostras detectaram a tecla, o pitch chegou a 1,386 e o volume a 0,194. Não houve erros ou avisos de console.
+
+O botão ♪ foi testado nos dois sentidos, incluindo seus rótulos e estado acessível. O sinal de saída caiu a zero ao silenciar. Música e motor ficaram pausados e com saída zero na pausa; voltaram ao continuar. Após reiniciar, havia exatamente uma instância de cada loop. A formação inicial observada tinha quatro pilotos e um fantasma de cor diferente da do jogador.
+
+Em estado controlado, a IA do fantasma selecionou uma CPU como alvo e houve contato físico entre os carros. Ao cair, o fantasma continuou vivo, na terra, com `clock: null`. O prazo do jogador começou em 13, caiu para 12,783 após cerca de 220 ms e foi restaurado a 13 ao retornar à plataforma. As verificações isolam comportamentos e não representam uma vitória natural ou teste em aparelho físico.
+
+A prévia e os dados detalhados estão em `test-results/` (arquivos locais ignorados pelo Git). As evidências da versão anterior abaixo são históricas: seu prazo então era de 15 s.
+
+---
+
 # Validação — v0.3.0, 29 de outubro de 2026
 
 ## Automatizada

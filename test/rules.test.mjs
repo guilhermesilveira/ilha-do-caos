@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARS, PAINTS, DECALS, PHASES, WORLD, ARENA, RAMP, PLATFORM_SWEEP_RADIUS, OUT_SECONDS, buildCar, normalizeChoices, opponentPaints, isRampLaunch, jumpTarget, advanceClock, matchOutcome, onPlatform } from '../src/rules.js';
 
-test('a fall grants exactly 15 seconds and landing restores the full 15',()=>{
-  assert.equal(OUT_SECONDS,15);
+test('a fall grants exactly 13 seconds and landing restores the full 13',()=>{
+  assert.equal(OUT_SECONDS,13);
   let clock=OUT_SECONDS;
-  for(let i=0;i<899;i++)clock=advanceClock(clock,false,1/60);
+  for(let i=0;i<779;i++)clock=advanceClock(clock,false,1/60);
   assert.ok(clock>0&&clock<.02);
   clock=advanceClock(clock,false,1/60);assert.ok(clock<1e-9);
   assert.equal(advanceClock(clock,false,1),0);
-  assert.equal(advanceClock(2.4,true,1/60),15);
+  assert.equal(advanceClock(2.4,true,1/60),13);
 });
 test('rotation changes the real safe surface',()=>{
   assert.equal(onPlatform(ARENA.x,ARENA.y,Math.PI/3),true);
@@ -18,8 +18,8 @@ test('rotation changes the real safe surface',()=>{
   assert.equal(onPlatform(ARENA.x,ARENA.y+170,Math.PI/2),true);
   assert.equal(onPlatform(ARENA.x+170,ARENA.y,Math.PI/2),false);
 });
-test('phase rosters match 3 CPUs / 0 ghosts, 2 / 2, then 1 / 4',()=>{
-  assert.deepEqual(PHASES.map(p=>[p.cpus,p.ghosts]),[[3,0],[2,2],[1,4]]);
+test('phase rosters match 3 CPUs / 1 ghost, 2 / 2, then 1 / 4',()=>{
+  assert.deepEqual(PHASES.map(p=>[p.cpus,p.ghosts]),[[3,1],[2,2],[1,4]]);
   assert.deepEqual(PHASES.map(p=>p.rotating),[false,true,true]);
 });
 test('all three phases are required before the last CPU is defeated',()=>{

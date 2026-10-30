@@ -1,6 +1,6 @@
 {
   "name": "ilha-do-caos",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Um pequeno grande caos sobre rodas. Jogo de arena em pixel art com Phaser e Matter.",

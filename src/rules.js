@@ -16,7 +16,7 @@ export const DECALS = [
   { id: 'stripes', name: 'Listras' }, { id: 'checks', name: 'Xadrez' },
 ];
 export const PHASES = [
-  { number: 1, cpus: 3, ghosts: 0, rotating: false, name: 'Primeira disputa' },
+  { number: 1, cpus: 3, ghosts: 1, rotating: false, name: 'Primeira disputa' },
   { number: 2, cpus: 2, ghosts: 2, rotating: true, name: 'A ilha gira' },
   { number: 3, cpus: 1, ghosts: 4, rotating: true, name: 'Última disputa' },
 ];
@@ -25,7 +25,7 @@ export const ARENA = { x: 640, y: 410, halfW: 187, halfH: 156 };
 // Includes all corners of the rotating ground barriers, not just the deck art.
 export const PLATFORM_SWEEP_RADIUS = Math.hypot(ARENA.halfW + 16, ARENA.halfH + 16);
 export const RAMP = { x: 640, frontY: 716, height: 62, takeoffY: 746, halfWidth: 76, approachY: 868, flightMs: 850 };
-export const OUT_SECONDS = 15;
+export const OUT_SECONDS = 13;
 export function normalizeChoices(input = {}) {
   return {
     weight: CARS.some(c => c.id === input.weight) ? input.weight : 'medium',
