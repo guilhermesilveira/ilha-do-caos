@@ -1,6 +1,5 @@
 node_modules/
 dist/
 .DS_Store
-.openai/*.tar.gz
-.openai/deploy*.json
+.openai/
 test-results/

@@ -53,6 +53,5 @@ Abra http://127.0.0.1:5198. `npm run check` confere sintaxe, executa os testes d
 - `src/main.js`: fluxo de seleção, HUD e controles.
 - `public/`: HTML e CSS das telas.
 - `test/`: contratos das regras.
-- `.openai/hosting.json`: identidade de hospedagem e saída estática.
 
-[Phaser](https://phaser.io/download/release/v3.90.0) fornece renderização, cenas, áudio, teclado, texturas, temporizadores e animações. [Matter](https://docs.phaser.io/phaser/concepts/physics/matter) fornece corpos, massa, força e colisões. O salto é um arco visual animado pela engine em um mundo 2D sem gravidade. Nenhum personagem ou recurso de Mario Kart é usado. Phaser tem licença MIT, copiada para a distribuição. O código do jogo permanece no repositório privado do proprietário.
+[Phaser](https://phaser.io/download/release/v3.90.0) fornece renderização, cenas, áudio, teclado, texturas, temporizadores e animações. [Matter](https://docs.phaser.io/phaser/concepts/physics/matter) fornece corpos, massa, força e colisões. O salto é um arco visual animado pela engine em um mundo 2D sem gravidade. Nenhum personagem ou recurso de Mario Kart é usado. Phaser tem licença MIT, copiada para a distribuição. Este projeto é distribuído sob a licença MIT (veja [LICENSE](LICENSE)).
